@@ -23,16 +23,16 @@ export function startOpen(ROOT, ASSET) {
   .oc .mm{position:absolute;top:10px;right:10px;width:112px;height:112px;border-radius:50%;border:2px solid rgba(160,200,255,.55);box-shadow:0 0 12px rgba(0,0,0,.6);background:#0d1117}
   .oc .zone{position:absolute;top:12px;left:0;right:0;text-align:center;font-weight:700;font-size:15px;text-shadow:0 1px 6px #000;pointer-events:none}
   .oc .zone small{display:block;font-weight:400;font-size:11px;opacity:.75}
-  .oc .hint{position:absolute;left:0;right:0;bottom:16px;text-align:center;font-size:13px;text-shadow:0 1px 6px #000;pointer-events:none;transition:opacity 1.2s;background:linear-gradient(transparent,rgba(0,0,0,.35));padding:10px}
+  .oc .hint{position:absolute;left:12%;right:12%;bottom:84px;border-radius:10px;text-align:center;font-size:13px;text-shadow:0 1px 6px #000;pointer-events:none;transition:opacity 1.2s;background:linear-gradient(transparent,rgba(0,0,0,.35));padding:10px}
   .oc .stick{position:absolute;width:104px;height:104px;border-radius:50%;border:2px solid rgba(190,220,255,.45);background:rgba(20,30,50,.28);display:none;pointer-events:none}
   .oc .stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(210,230,255,.45);border:2px solid rgba(255,255,255,.55)}
-  .oc .pos{position:absolute;top:128px;right:12px;font-size:10px;opacity:.6;pointer-events:none;direction:ltr}
+  .oc .pos{position:absolute;top:128px;right:12px;font-size:10px;opacity:0;pointer-events:none;direction:ltr}
   `; document.head.appendChild(css);
   ROOT.innerHTML = '';
   const ui = document.createElement('div'); ui.className = 'oc'; ROOT.appendChild(ui);
   const cvs = document.createElement('canvas'); cvs.className = 'gl'; ui.appendChild(cvs);
   const mmEl = document.createElement('canvas'); mmEl.className = 'mm'; mmEl.width = mmEl.height = 224; ui.appendChild(mmEl);
-  const zone = document.createElement('div'); zone.className = 'zone'; zone.innerHTML = 'نوفا سيتي<small>المدينة المفتوحة · المرحلة 3</small>'; ui.appendChild(zone);
+  const zone = document.createElement('div'); zone.className = 'zone'; zone.innerHTML = 'نوفا سيتي<small>المدينة المفتوحة</small>'; ui.appendChild(zone);
   const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'اسحب بصباعك الشمال عشان تتحرك، والتاني عشان تلف الكاميرا. زرار المسح يكشف الأعداء والبطاريات. التصويب تلقائي بعد ما تلاقي المسدس'; ui.appendChild(hint);
   const stick = document.createElement('div'); stick.className = 'stick'; stick.innerHTML = '<i></i>'; ui.appendChild(stick);
   const posEl = document.createElement('div'); posEl.className = 'pos'; ui.appendChild(posEl);
@@ -285,6 +285,7 @@ export function startOpen(ROOT, ASSET) {
     else if (lookT === null) { lookT = e.pointerId; mv.lx = e.clientX; mv.ly = e.clientY; }
     hint.style.opacity = 0;
   });
+  setTimeout(() => { hint.style.opacity = 0; }, 12000);
   on('pointermove', ui, e => {
     const r = rect();
     if (e.pointerId === moveT) { let dx = e.clientX - r.left - mv.cx, dy = e.clientY - r.top - mv.cy; const R = 46, l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } stick.firstChild.style.transform = `translate(${dx}px,${dy}px)`; inp.x = dx / R; inp.y = -dy / R; }
@@ -439,7 +440,7 @@ export function startOpen(ROOT, ASSET) {
   hackBtn.addEventListener('click', () => { puzzleOn = true; puzzleSolved = false; newPuzzle(); pz.style.display = 'flex'; hackBtn.style.display = 'none'; audio.play('ui'); });
   pz.querySelector('.x').addEventListener('click', () => { pz.style.display = 'none'; puzzleOn = false; });
   let mIdx = 0, mKills0 = 0, mTarget = null, mDone = false;
-  const objEl = document.createElement('div'); objEl.style.cssText = 'position:absolute;top:54px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:5px 12px;background:rgba(8,14,24,.55);border:1px solid rgba(140,200,255,.35);border-radius:8px;font-size:12px;pointer-events:none;white-space:nowrap;text-shadow:0 1px 3px #000'; ui.appendChild(objEl);
+  const objEl = document.createElement('div'); objEl.style.cssText = 'position:absolute;top:54px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:5px 12px;background:rgba(8,14,24,.55);border:1px solid rgba(140,200,255,.35);border-radius:8px;font-size:13px;pointer-events:none;max-width:92%;white-space:normal;text-align:center;text-shadow:0 1px 3px #000'; ui.appendChild(objEl);
   const arrow = document.createElement('div'); arrow.textContent = '▲'; arrow.style.cssText = 'color:#ffd02a;font-size:16px;transition:none'; objEl.appendChild(arrow);
   const objTxt = document.createElement('div'); objEl.appendChild(objTxt);
   const banEl = document.createElement('div'); banEl.style.cssText = 'position:absolute;top:28%;left:0;right:0;text-align:center;font-size:20px;font-weight:700;text-shadow:0 2px 8px #000;pointer-events:none;opacity:0;transition:opacity .4s'; ui.appendChild(banEl);
@@ -456,12 +457,13 @@ export function startOpen(ROOT, ASSET) {
     if (ax != null) { arrow.style.display = ''; const dx = ax - player.x, dz = az - player.z, f = [-Math.sin(yaw), -Math.cos(yaw)], r = [Math.cos(yaw), -Math.sin(yaw)]; arrow.style.transform = 'rotate(' + Math.atan2(dx * r[0] + dz * r[1], dx * f[0] + dz * f[1]) + 'rad)'; } else arrow.style.display = 'none';
     if (done && !player.dead) { audio.play('pickup'); banner(m.ok || ('تمت المهمة: ' + m.t)); setMission(mIdx + 1); doSave(false); puzzleSolved = false; if (MISSIONS[mIdx]) setTimeout(() => banner('مهمة جديدة: ' + MISSIONS[mIdx].t), 1800); else setTimeout(() => banner('خلصت المهمات. باقي المراحل قريب'), 1800); }
   };
+  const helpB = document.createElement('button'); helpB.textContent = '؟'; helpB.style.cssText = 'position:absolute;left:12px;bottom:14px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(190,220,255,.5);background:rgba(20,30,50,.5);color:#dfeaff;font-size:18px;font-weight:700'; helpB.addEventListener('click', () => { hint.style.opacity = hint.style.opacity === '1' ? 0 : 1; }); ui.appendChild(helpB);
   const SAVE = 'aegis_open_v2'; let saveT = 20;
   const doSave = (msg) => { try { localStorage.setItem(SAVE, JSON.stringify({ v: 1, mIdx, cells: player.cells, kills: player.kills, got: pickups.filter(k => k.type === 'cell').map(k => k.on ? 0 : 1), x: Math.round(player.x), z: Math.round(player.z) })); if (msg) banner('تم الحفظ'); } catch (_) {} };
   let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (_) {}
   setMission(saved && saved.v === 1 ? Math.min(saved.mIdx, MISSIONS.length) : 0); if (saved && saved.v === 1) { player.cells = saved.cells || 0; player.kills = saved.kills || 0; if (saved.x != null && !isNaN(saved.x)) { player.x = saved.x; player.z = saved.z; } mKills0 = player.kills; }
   // ---------- scanner ----------
-  const scanBtn = document.createElement('button'); scanBtn.textContent = 'مسح'; scanBtn.style.cssText = 'position:absolute;right:18px;bottom:52px;width:62px;height:62px;border-radius:50%;border:2px solid rgba(120,220,255,.7);background:rgba(10,40,60,.55);color:#bfeaff;font-size:14px;font-weight:700;touch-action:none'; ui.appendChild(scanBtn);
+  const scanBtn = document.createElement('button'); scanBtn.textContent = 'مسح'; scanBtn.style.cssText = 'position:absolute;right:16px;bottom:62px;width:74px;height:74px;border-radius:50%;border:2px solid rgba(120,220,255,.7);background:rgba(10,40,60,.55);color:#bfeaff;font-size:14px;font-weight:700;touch-action:none'; ui.appendChild(scanBtn);
   const scanTint = document.createElement('div'); scanTint.style.cssText = 'position:absolute;inset:0;pointer-events:none;opacity:0;background:rgba(40,170,255,.12)'; ui.appendChild(scanTint);
   let scanT = 0, scanCd = 0; const scanRing = new THREE.Mesh(new THREE.RingGeometry(.96, 1, 64), new THREE.MeshBasicMaterial({ color: 0x4ad8ff, transparent: true, opacity: .8, depthWrite: false, side: THREE.DoubleSide, fog: false })); scanRing.rotation.x = -Math.PI / 2; scanRing.visible = false; scene.add(scanRing);
   const marks = []; for (let i = 0; i < 40; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashT, transparent: true, depthTest: false, depthWrite: false, fog: false })); sp.renderOrder = 999; sp.visible = false; scene.add(sp); marks.push(sp); }
