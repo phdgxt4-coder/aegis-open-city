@@ -11,6 +11,7 @@ export function createCampaignUI(host, options = {}) {
   const { onNewGame = () => {}, onContinue = () => {}, onOpen = () => {}, onClose = () => {}, onSettings = () => {}, getProgress = () => ({}) } = options;
   const style = el('style');
   style.textContent = `
+    .aegis-menu[hidden]{display:none!important}
     .aegis-menu{position:absolute;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top,12px) env(safe-area-inset-right,12px) env(safe-area-inset-bottom,12px) env(safe-area-inset-left,12px);box-sizing:border-box;background:radial-gradient(ellipse at 50% 25%,rgba(25,48,68,.78),rgba(3,7,13,.94) 68%);color:#eaf2ff;font-family:system-ui,'Segoe UI',Tahoma,sans-serif;direction:rtl}
     .aegis-panel{width:min(940px,100%);height:min(680px,100%);max-height:100%;display:flex;flex-direction:column;border:1px solid rgba(114,190,220,.35);border-radius:18px;background:linear-gradient(145deg,rgba(10,20,31,.97),rgba(5,9,15,.97));box-shadow:0 20px 80px #000b,0 0 38px #38b8df14;overflow:hidden}
     .aegis-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #7093a533;background:linear-gradient(90deg,#1a352f55,#111b2955)}

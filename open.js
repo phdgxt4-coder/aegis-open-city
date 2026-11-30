@@ -104,10 +104,10 @@ export function startOpen(ROOT, ASSET) {
     seed = s0; }
   const BPAL = [0x8a6a60, 0x6d6670, 0x9a7a5c, 0x5f6a78, 0xa39a88, 0x4f6b70, 0xb08a60, 0x56565f, 0x94766f, 0x6c7a85];
   const mats = {}; const stdM = (key, o) => mats[key] || (mats[key] = new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true }, o)));
-  const bwrap = {}; const bmat = (ci, fi) => bwrap[ci + '_' + fi] || (bwrap[ci + '_' + fi] = { mat: stdM('bf' + fi, { color: 0xffffff, map: FAC[fi], emissive: 0x27344a, emissiveMap: FAC[fi], emissiveIntensity: .09, roughness: .88, metalness: .02 }), tint: new THREE.Color(BPAL[ci]) });
+  const bwrap = {}; const bmat = (ci, fi) => bwrap[ci + '_' + fi] || (bwrap[ci + '_' + fi] = { mat: stdM('bf' + fi, { color: 0xffffff, map: FAC[fi], emissive: 0xffffff, emissiveMap: FAC[fi], emissiveIntensity: .24, roughness: .85 }), tint: new THREE.Color(BPAL[ci]) });
   const plain = (c, r = .85, o = {}) => stdM('p' + c + '_' + r + JSON.stringify(o), Object.assign({ color: c, roughness: r }, o));
   const shopT = tex(256, 64, (g, w, h) => { g.fillStyle = '#1b1a1f'; g.fillRect(0, 0, w, h); const cols = ['#ffcf7a', '#9fe0ff', '#ff8aa8', '#a8ffb0', '#ffe9b0'], aw = ['#b3412f', '#2f6db3', '#3a8a4f', '#b3902f']; for (let x = 4; x < w; x += 64) { g.fillStyle = aw[(rnd() * 4) | 0]; g.fillRect(x, 8, 56, 10); g.fillStyle = cols[(rnd() * 5) | 0]; g.fillRect(x + 4, 20, 48, 36); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + 4, 20, 48, 6); g.fillStyle = '#2a2a2e'; g.fillRect(x + 26, 24, 4, 32); } }, [1, 1]);
-  const shopM = stdM('shop', { color: 0xffffff, map: shopT, emissive: 0x6f4b32, emissiveMap: shopT, emissiveIntensity: .3, roughness: .65, metalness: .02 });
+  const shopM = stdM('shop', { color: 0xffffff, map: shopT, emissive: 0xffffff, emissiveMap: shopT, emissiveIntensity: .75, roughness: .6 });
   const neonCols = [0xff3a8a, 0x35e0ff, 0xffb02e, 0x7dff6a];
   const neonM = c => mats['n' + c] || (mats['n' + c] = new THREE.MeshBasicMaterial({ color: c, vertexColors: true }));
 
@@ -328,14 +328,49 @@ export function startOpen(ROOT, ASSET) {
   asphaltRoughness.repeat.copy(asphalt.repeat);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(NB * PITCH + 160, NB * PITCH + 160), new THREE.MeshStandardMaterial({ map: asphalt, roughnessMap: asphaltRoughness, bumpMap: asphaltRoughness, bumpScale: .035, roughness: .88, metalness: .1 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  // ---------- SEA + HARBOR on the south edge (+z): quay, containers, cranes, boats, pier with lighthouse, breakwater ----------
+  const QE = HALF + 16, ZMAX = HALF + 12.5; // quay edge, walkable limit
+  { const gz0 = -(NB * PITCH + 160) / 2, D = QE - gz0; ground.geometry.dispose(); ground.geometry = new THREE.PlaneGeometry(NB * PITCH + 160, D); ground.position.z = (QE + gz0) / 2; }
+  const wmap = tex(256, 256, (g, w, h) => { g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); for (let i = 0; i < 420; i++) { const x = Math.random() * w, y = Math.random() * h, l = 6 + Math.random() * 26, v = 90 + Math.random() * 120; g.strokeStyle = `rgba(${v},${v},${v},.55)`; g.lineWidth = 1 + Math.random() * 1.6; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y + (Math.random() - .5) * 6, x + l, y); g.stroke(); } }, [60, 60], false);
+  const seaM = new THREE.MeshStandardMaterial({ color: 0x0c2b3d, roughness: .14, metalness: .55, bumpMap: wmap, bumpScale: 1.6, emissive: 0x0a2a3a, emissiveIntensity: .55 });
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1500, 100, 90), seaM); sea.rotation.x = -Math.PI / 2; sea.position.set(0, -1.3, QE + 740); sea.renderOrder = 0; scene.add(sea);
+  const seaTime = { value: 0 };
+  seaM.onBeforeCompile = shader => { shader.uniforms.seaTime = seaTime;
+    shader.vertexShader = 'uniform float seaTime; varying vec2 vSea;\n' + shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSea = position.xy; transformed.z += sin(position.x * .15 + seaTime) * .12 + sin(position.y * .22 + position.x * .07 + seaTime * 1.3) * .08;');
+    shader.fragmentShader = 'varying vec2 vSea; uniform float seaTime;\n' + shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat ripple = sin(vSea.x * .9 + sin(vSea.y * .31 + seaTime) * 2. + seaTime * 1.4) * sin(vSea.y * 1.6 + seaTime); diffuseColor.rgb *= .9 + .22 * ripple;');
+  };
+  const seaTick = now => { seaTime.value = now * .0006; wmap.offset.x = now * 0.000012; wmap.offset.y = now * 0.00002; };
+  { vsd = 777; const QW = 250, concM = plain(0x6a6a6e, .9), edgeM = plain(0x44444a, .9), railM = plain(0x8a8f96, .5, { metalness: .5 });
+    box(QW * 2, 1.7, .8, 0, -.85, QE + .4, concM); box(QW * 2, .3, 1.2, 0, .1, QE - .5, edgeM);        // quay wall + kerb
+    box(QW * 2, .06, 1.1, 0, .03, QE - 1.4, plain(0xd9b84a, .8));                                    // yellow edge line
+    for (let x = -QW; x <= QW; x += 6) box(.14, 1.05, .14, x, .55, HALF + 14.2, railM);                // railing posts
+    box(QW * 2, .09, .09, 0, 1.05, HALF + 14.2, railM); box(QW * 2, .07, .07, 0, .65, HALF + 14.2, railM);
+    for (let x = -QW + 7; x < QW; x += 14) cyl(.28, .34, .55, 8, x, .35, HALF + 15.3, barM);          // bollards
+    for (let x = -QW + 15; x < QW; x += 30) { cyl(.08, .1, 6, 6, x, 3, HALF + 13.6, lampM); sph(.3, x, 6.1, HALF + 13.6, glowM); }
+    const cc = [0xb3412f, 0x2f6db3, 0x3a8a4f, 0xb3902f, 0x7a7f86, 0x8a3a6a, 0xd9d4c8];
+    for (const sx of [-1, 1]) for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) { const hgt = 1 + ((vr() * 3) | 0); for (let l = 0; l < hgt; l++) box(6, 2.6, 2.4, sx * (112 + c * 6.4), CURB + 1.3 + l * 2.6, HALF + 3 + r * 2.8, plain(cc[(vr() * cc.length) | 0], .7)); colBox(sx * (112 + c * 6.4), HALF + 3 + r * 2.8, 3.1, 1.3, 8); }
+    for (const sx of [-1, 1]) { const cx = sx * 142; for (const lx of [-1, 1]) for (const lz of [HALF + 1.5, HALF + 10]) { box(.9, 24, .9, cx + lx * 18, 12, lz, plain(0xc79a20, .6)); colBox(cx + lx * 18, lz, .6, .6, 24); }
+      box(40, 1.4, 11.5, cx, 24.4, HALF + 5.8, plain(0xc79a20, .6)); box(1.6, 2.4, 2.4, cx + sx * 6, 22.6, HALF + 5.8, plain(0x2a2a2e, .7)); box(.12, 7, .12, cx, 20.5, HALF + 5.8, antM); }
+    const bc2 = [0x2f4f6d, 0x6d2f2f, 0x3d6d4a, 0x6b6b72, 0x7a5a2a];
+    [[-92, 20, 0], [-18, 15, 1], [38, 24, 2], [150, 17, 3], [-190, 14, 4]].forEach(([bx, bl, k]) => { const bz = QE + 3.4, hm = plain(bc2[k], .7), dm = plain(0xd8d8d0, .8);
+      box(bl, 2.4, 5.4, bx, -.55, bz, hm); box(bl * .24, 2.4, 3.6, bx + bl * .62, -.55, bz, hm); box(bl, .25, 5.6, bx, .72, bz, dm);
+      box(bl * .32, 2.4, 3.8, bx - bl * .18, 1.9, bz, dm); box(bl * .22, .22, 4, bx - bl * .18, 3.2, bz, plain(0x2a2a2e)); cyl(.12, .14, 6, 6, bx + bl * .1, 4, bz, antM); sph(.2, bx + bl * .1, 7.1, bz, glowM); box(.12, .3, .12, bx + bl * .4, 1, bz + 2.6, plain(0xff4d4d, .5)); });
+    // pier + lighthouse
+    box(7, .6, 96, 62, -.2, QE + 48, plain(0x5a5550, .9)); for (let z = 4; z < 96; z += 8) { box(.7, 3, .7, 58.8, -1.8, QE + z, plain(0x3a3a3e)); box(.7, 3, .7, 65.2, -1.8, QE + z, plain(0x3a3a3e)); if (z % 16 === 4) { cyl(.07, .09, 4, 6, 59, 2, QE + z, lampM); sph(.25, 59, 4.1, QE + z, glowM); } }
+    cyl(2.2, 3.2, 7, 12, 62, 3.6, QE + 94, plain(0xe8e2d6, .8)); cyl(1.9, 2.2, 6, 12, 62, 10.4, QE + 94, plain(0xb3412f, .8)); cyl(1.5, 1.9, 6, 12, 62, 16.4, QE + 94, plain(0xe8e2d6, .8)); cyl(1.8, 1.8, .5, 12, 62, 19.6, QE + 94, plain(0x2a2a2e)); cyl(1.1, 1.1, 2.2, 10, 62, 21, QE + 94, glowM); cyl(.1, 1.6, 1.6, 10, 62, 23.1, QE + 94, plain(0xb3412f, .8));
+    // breakwater of rubble + glowing buoys
+    for (let i = 0; i < 90; i++) { const rx = -230 + i * 2.6 + (vr() - .5) * 2, rs = 2 + vr() * 3; box(rs, 1 + vr() * 1.4, rs * .8, rx, -.6, QE + 62 + (vr() - .5) * 4, rubM); }
+    for (let i = 0; i < 9; i++) { const bx = -150 + i * 38 + (vr() - .5) * 20, bz = QE + 24 + vr() * 40; cyl(.45, .6, 1.4, 8, bx, -.5, bz, plain(i % 2 ? 0xb3412f : 0xd8d8d0, .6)); sph(.22, bx, .45, bz, glowM); } }
   let tris = 0;
   for (const [m, list] of batch) { const g = BGU.mergeGeometries(list, false); tris += g.index ? g.index.count / 3 : g.attributes.position.count / 3; const me = new THREE.Mesh(g, m); me.castShadow = m !== glowM; me.receiveShadow = true; me.userData.static = 1; scene.add(me); }
   // far skyline ring: dark tall boxes outside the playable area so the edge doesn't read as a void
-  { const ring = []; const rm = plain(0x15181f, .9); for (let i = 0; i < 70; i++) { const a = i / 70 * Math.PI * 2, r = HALF + 60 + rnd() * 80, h = 30 + rnd() * 80; const g = new THREE.BoxGeometry(24 + rnd() * 20, h, 24 + rnd() * 20); g.translate(Math.cos(a) * r, h / 2, Math.sin(a) * r); const p = g.attributes.position, col = new Float32Array(p.count * 3).fill(1); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); ring.push(g); } scene.add(new THREE.Mesh(BGU.mergeGeometries(ring), rm)); }
+  { const ring = []; const rm = plain(0x15181f, .9); for (let i = 0; i < 70; i++) { const a = i / 70 * Math.PI * 2, skipSea = Math.sin(a) > .22, r = HALF + 60 + rnd() * 80, h = 30 + rnd() * 80; const g = new THREE.BoxGeometry(24 + rnd() * 20, h, 24 + rnd() * 20); g.translate(Math.cos(a) * r, h / 2, Math.sin(a) * r); const p = g.attributes.position, col = new Float32Array(p.count * 3).fill(1); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (!skipSea) ring.push(g); } scene.add(new THREE.Mesh(BGU.mergeGeometries(ring), rm)); }
 
   // ---------- minimap prerender ----------
   const MS = 2; const mmBase = document.createElement('canvas'); mmBase.width = mmBase.height = Math.ceil((HALF * 2 + 40) * MS);
-  { const g = mmBase.getContext('2d'); const o = mmBase.width / 2; g.fillStyle = '#1b1e25'; g.fillRect(0, 0, mmBase.width, mmBase.height);
+  { const g = mmBase.getContext('2d'); const o = mmBase.width / 2; g.fillStyle = '#1b1e25'; g.fillRect(0, 0, mmBase.width, mmBase.height); g.fillStyle = '#164558'; g.fillRect(0, o + QE * MS, mmBase.width, mmBase.height); g.fillStyle = '#b89a4e'; g.fillRect(0, o + (QE - 1) * MS, mmBase.width, 2);
     for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) { g.fillStyle = '#343842'; g.fillRect(o + (bc(i) - BLOCK / 2) * MS, o + (bc(j) - BLOCK / 2) * MS, BLOCK * MS, BLOCK * MS); }
     for (const b of bld) { const k = Math.min(1, b.h / 50); g.fillStyle = `rgb(${90 + k * 80},${100 + k * 70},${130 + k * 60})`; g.fillRect(o + (b.x - b.w / 2) * MS, o + (b.z - b.d / 2) * MS, b.w * MS, b.d * MS); }
     g.fillStyle = '#d9b84a'; g.fillRect(o + (bc(2) - 3) * MS, o + (bc(2) - 3) * MS, 6 * MS, 6 * MS); }
@@ -715,7 +750,7 @@ export function startOpen(ROOT, ASSET) {
     const tvx = mag > .05 ? wx / Math.max(.001, Math.hypot(wx, wz)) * sp : 0, tvz = mag > .05 ? wz / Math.max(.001, Math.hypot(wx, wz)) * sp : 0;
     const k = 1 - Math.exp(-dt / .08); player.vx += (tvx - player.vx) * k; player.vz += (tvz - player.vz) * k;
     let nx = player.x + player.vx * dt, nz = player.z + player.vz * dt;
-    [nx, nz] = collide(nx, nz, .45); nx = Math.max(-HALF, Math.min(HALF, nx)); nz = Math.max(-HALF, Math.min(HALF, nz));
+    [nx, nz] = collide(nx, nz, .45); nx = Math.max(-HALF, Math.min(HALF, nx)); nz = Math.max(-HALF, Math.min(ZMAX, nz));
     player.x = nx; player.z = nz;
     const spd = Math.hypot(player.vx, player.vz);
     if (spd > .4 && !(tgt && !player.dead)) { const tf = Math.atan2(player.vx, player.vz); let d = tf - player.face; d = Math.atan2(Math.sin(d), Math.cos(d)); player.face += d * (1 - Math.exp(-dt / .07)); }
@@ -962,7 +997,7 @@ export function startOpen(ROOT, ASSET) {
   const frame = now => {
     if (disposed) return; raf = requestAnimationFrame(frame);
     if (fps30 && now - last < 1000 / 30) return;
-    const dt = Math.min(.05, (now - last) / 1000); last = now; if (hero && !heroQ) { heroQ = 1; setQ(qLvl); } qTick(dt); step(dt); { const zk = Math.floor(player.x / PITCH + NB / 2) + ',' + Math.floor(player.z / PITCH + NB / 2); if (zk !== zoneK) { if (zoneK !== null && !player.dead && performance.now() - lastZoneSave > 5000) { lastZoneSave = performance.now(); doSave(false); } zoneK = zk; } } vfx.update(dt); kick = Math.max(0, kick - dt * .22); shake = Math.max(0, shake - dt); hitMk = Math.max(0, hitMk - dt); hmEl.style.opacity = hitMk > 0 ? Math.min(1, hitMk / .08) : 0; for (const e of enemies) { if (e.bs == null) e.bs = e.c.o.scale.x; if (e.flinch > 0) { e.flinch -= dt; e.c.o.scale.setScalar(e.bs * (e.flinch > 0 ? 1 + e.flinch * 1.1 : 1)); } } updRain(dt, player.x, player.z); if (!cine.on) place(); drawMini(); if (!noRender) renderer.render(scene, cam);
+    const dt = Math.min(.05, (now - last) / 1000); last = now; seaTick(now); if (hero && !heroQ) { heroQ = 1; setQ(qLvl); } qTick(dt); step(dt); { const zk = Math.floor(player.x / PITCH + NB / 2) + ',' + Math.floor(player.z / PITCH + NB / 2); if (zk !== zoneK) { if (zoneK !== null && !player.dead && performance.now() - lastZoneSave > 5000) { lastZoneSave = performance.now(); doSave(false); } zoneK = zk; } } vfx.update(dt); kick = Math.max(0, kick - dt * .22); shake = Math.max(0, shake - dt); hitMk = Math.max(0, hitMk - dt); hmEl.style.opacity = hitMk > 0 ? Math.min(1, hitMk / .08) : 0; for (const e of enemies) { if (e.bs == null) e.bs = e.c.o.scale.x; if (e.flinch > 0) { e.flinch -= dt; e.c.o.scale.setScalar(e.bs * (e.flinch > 0 ? 1 + e.flinch * 1.1 : 1)); } } updRain(dt, player.x, player.z); if (!cine.on) place(); drawMini(); if (!noRender) renderer.render(scene, cam);
   };
   raf = requestAnimationFrame(frame);
   console.log('open city: tris merged', Math.round(tris), 'buildings', bld.length, 'colliders', colliders.length);
