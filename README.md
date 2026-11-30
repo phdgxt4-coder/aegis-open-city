@@ -1,8 +1,50 @@
-# AEGIS Open City (phone-first HTML5 3D game)
+# AEGIS: Fallen City (لعبة 3D للموبايل)
+
+لعبة أكشن مدينة مفتوحة بتتفتح في المتصفح، مبنية على three.js، وواجهتها بالعامية المصرية. بتبدأ بمشهد افتتاحي سينمائي لمدينة عايشة وبعدين الانفجار والدمار، وبعدها بتتحرك بحرية في المدينة وتخلص المهمات. القصة (11 فصل) بتاعة عمرو.
+
+*AEGIS: Fallen City is a phone-first, landscape-only HTML5 3D open-city action game. It opens in a mobile browser, with a cutscene intro and then free roaming. Plain static files, no build step, no API keys.*
+
+## تشغيلها على الموبايل
+1. شغّل الملفات على سيرفر http (مش file://) أو افتح النسخة المستضافة لو متاحة.
+2. افتح الرابط في Chrome أو Safari والموبايل أفقي (landscape).
+3. الجزء الشمال من الشاشة عصا حركة، الجزء اليمين بيحرّك الكاميرا، وزرار "مسح" للمسح. على الكمبيوتر: WASD، Shift للجري، Q/E للكاميرا، F للمسح.
+
+## تشغيلها على الكمبيوتر
+
+    python3 -m http.server 8000
+    # open http://localhost:8000
+
+## الهيكل
+| ملف | محتواه |
+|---|---|
+| index.html | الصفحة والواجهة |
+| open.js | اللعبة نفسها: المدينة، المباني (مناطق مختلفة)، العربيات، الناس، المهمات، المشهد الافتتاحي |
+| AegisVFX.js, realism.js, destruction.js | المؤثرات والانهيار والواقعية |
+| audio.js | الصوت |
+| models/ | الشخصيات والمجسمات والأصوات |
+| vendor/ | three.js r180 (MIT) |
+| fallback_n3/open.js | سلسلة المهمات القديمة |
+
+## الحالة بصراحة (Honest status)
+- اتجرّبت بمتصفح على الكمبيوتر بس. **ما اتجرّبتش على موبايل حقيقي**، وتوقيت المشهد الافتتاحي والصوت ما اتسمعوش على جهاز حقيقي.
+- لسه ناقص: العمالقة (الأعداء الكبار)، مناطق جديدة، تطوير البدلة، الإعدادات.
+- الحفظ في localStorage بمفتاح aegis_open_v2.
+
+## الخامات والتراخيص (Credits and licences)
+- **models/body, hair_buzzed, ual, outfit, gear:** تفاصيلها في ASSETS_LICENSES.md (Quaternius CC0 وغيرها). ملاحظة: صفحة ترخيص Quaternius اتغيّرت حسب ما قيل، ومتراجعتش على الموقع نفسه.
+- **models/chad, kate, megan, steve (وملفات _walk و _run):** شخصيات وحركات من Mixamo (Adobe). **ترخيص Mixamo ما بيسمحش بإعادة توزيع الملفات كمصدر مستقل، عشان كده الريبو لازم يفضل private.**
+- **models/p_*.glb** (طوب، حطام، هيكل، عربيات مكسورة وبوليس): مصدرها وترخيصها **ما اتوثقوش في الريبو لسه**، ولازم يتراجعوا قبل أي نشر عام.
+- **models/s_*.mp3** (أصوات): مصدرها وترخيصها **ما اتوثقوش لسه**، وده لازم يتراجع قبل أي نشر عام.
+- **vendor/:** three.js (MIT).
+- المباني والعربيات والروبوتات والمؤثرات متولدة بالكود.
+
+---
+
+## ملاحظات من الـREADME السابق (kept from the earlier README)
 
 Open-world Nova City prototype. Egyptian Arabic UI, landscape layout, plain static files (three.js r180 included in vendor/, no build step, no API keys).
 
-## Run
+## Run (old notes)
 ES modules need http, not file://.
 
     cd aegis-open-city
@@ -21,7 +63,7 @@ fallback_n3/open.js is the previous mission chain. Copy it over open.js to resto
 - The old 4-district build and 2D build are separate and not included.
 
 
-## Licences
+## Licences (earlier note)
 
 Per-file source and licence (models/):
 
