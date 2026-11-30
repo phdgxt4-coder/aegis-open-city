@@ -5,7 +5,7 @@
 // ✔ النار والدخان شيدر (من غير صور) ومعاهم مستويات جودة للموبايل
 //
 // ---------- الاستخدام ----------
-//   import { createDestruction, createFireSystem } from './aegis-destruction.js';
+//   import { createDestruction, createFireSystem } from './destruction.js';
 //
 //   const ruin = createDestruction(THREE, scene, { seed: 7 });
 //   ruin.addDamage(city.buildings);                        // [{x, z, topY, w, d}, ...]

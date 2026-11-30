@@ -11,7 +11,8 @@ import { createAudio } from './audio.js';
 export function startOpen(ROOT, ASSET) {
   const L = []; const on = (t, tg, f, o) => { tg.addEventListener(t, f, o); L.push([t, tg, f, o]); };
   let disposed = false, raf = 0; const audio = createAudio(); for (const n of ['drone', 'wind', 'heli', 'alarm', 'boom', 'crowd', 'crack', 'rain', 'fire', 'collapse', 'rubble', 'dblast', 'dexp', 'arty']) audio.loadSample(n, ASSET('s_' + n + '.mp3')); audio.setAmbient('nova'); audio.setMusic('calm');
-  const rw = () => ROOT.clientWidth || 640, rh = () => ROOT.clientHeight || 360;
+  const orientation = window.matchMedia('(orientation: portrait)'); ROOT.dataset.rot = orientation.matches ? '1' : '0';
+  const rw = () => (ROOT.dataset.rot === '1' ? ROOT.clientHeight : ROOT.clientWidth) || 640, rh = () => (ROOT.dataset.rot === '1' ? ROOT.clientWidth : ROOT.clientHeight) || 360;
 
   // ---------- layout constants (metres) ----------
   const NB = 5, BLOCK = 64, ROAD = 10, PITCH = BLOCK + ROAD, SW = 4, CURB = .25;
@@ -22,6 +23,7 @@ export function startOpen(ROOT, ASSET) {
   // ---------- UI ----------
   const css = document.createElement('style'); css.textContent = `
   .oc{position:absolute;inset:0;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;font-family:system-ui,'Segoe UI',Tahoma,sans-serif;color:#eaf2ff}
+  .oc.rotated{width:100vh;height:100vw;width:100dvh;inset:auto;top:50%;left:50%;right:auto;bottom:auto;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}
   .oc canvas.gl{position:absolute;inset:0;width:100%;height:100%;display:block}
   .oc.cine > *:not(canvas):not(.ck){display:none!important}
   .oc.cine .mm{display:none!important}
@@ -34,7 +36,7 @@ export function startOpen(ROOT, ASSET) {
   .oc .pos{position:absolute;top:128px;right:12px;font-size:10px;opacity:0;pointer-events:none;direction:ltr}
   `; document.head.appendChild(css);
   ROOT.innerHTML = '';
-  const ui = document.createElement('div'); ui.className = 'oc'; ROOT.appendChild(ui);
+  const ui = document.createElement('div'); ui.className = 'oc' + (orientation.matches ? ' rotated' : ''); ROOT.appendChild(ui);
   const cvs = document.createElement('canvas'); cvs.className = 'gl'; ui.appendChild(cvs);
   const mmEl = document.createElement('canvas'); mmEl.className = 'mm'; mmEl.width = mmEl.height = 224; ui.appendChild(mmEl);
   const zone = document.createElement('div'); zone.className = 'zone'; zone.innerHTML = 'نوفا سيتي<small>المدينة المفتوحة</small>'; ui.appendChild(zone);
@@ -52,6 +54,11 @@ export function startOpen(ROOT, ASSET) {
   const scene = new THREE.Scene();
   const vfx = new AegisVFX(scene, { audio: false, noMarks: true }); vfx._mark = () => {}; vfx.pools.spark.def.size = .1; vfx.pools.debris.def.size = .08; { const f0 = vfx._flash.bind(vfx); vfx._flash = (p, z) => f0(p, (z || .16) * 2.6); }
   const FOG = 0x1a2233; scene.fog = new THREE.FogExp2(FOG, .0105);
+  // Low-resolution procedural IBL gives glass, wet asphalt and vehicle paint a believable night-sky reflection.
+  const envCanvas = document.createElement('canvas'); envCanvas.width = 512; envCanvas.height = 256;
+  { const g = envCanvas.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#07101d'); gr.addColorStop(.42, '#182a3d'); gr.addColorStop(.68, '#68606a'); gr.addColorStop(.86, '#b98769'); gr.addColorStop(1, '#1b2029'); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+    for (const [x, y, r, c] of [[82, 148, 74, 'rgba(255,176,108,.65)'], [350, 137, 92, 'rgba(122,184,255,.55)'], [468, 171, 48, 'rgba(255,112,72,.38)']]) { const a = g.createRadialGradient(x, y, 1, x, y, r); a.addColorStop(0, c); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(x-r, y-r, r*2, r*2); } }
+  const envMap = new THREE.CanvasTexture(envCanvas); envMap.mapping = THREE.EquirectangularReflectionMapping; envMap.colorSpace = THREE.SRGBColorSpace; scene.environment = envMap; scene.environmentIntensity = .32;
   const cam = new THREE.PerspectiveCamera(62, 2, .3, 700);
   const skyT = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#070b16'); gr.addColorStop(.55, '#17233b'); gr.addColorStop(.85, '#4a4350'); gr.addColorStop(1, '#8a6048'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 24, 16), new THREE.MeshBasicMaterial({ map: skyT, side: THREE.BackSide, fog: false, depthWrite: false })); scene.add(sky);
@@ -313,7 +320,11 @@ export function startOpen(ROOT, ASSET) {
     p = new THREE.Mesh(new THREE.PlaneGeometry(1, LEN), m1); p.rotation.x = -Math.PI / 2; p.rotation.z = Math.PI / 2; p.position.set(0, .026, streetC(i)); scene.add(p);
   }
   // road
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(NB * PITCH + 160, NB * PITCH + 160), new THREE.MeshStandardMaterial({ map: asphalt, roughness: .92, metalness: .02 }));
+  let roughSeed = 64321; const roughRnd = () => (roughSeed = (roughSeed * 48271) % 2147483647) / 2147483647;
+  const asphaltRoughness = tex(256, 256, (g, w, h) => { g.fillStyle = '#dddddd'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1700; i++) { const v = 150 + roughRnd() * 100; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(roughRnd()*w, roughRnd()*h, 1+roughRnd()*2, 1+roughRnd()*2); }
+    for (let i = 0; i < 8; i++) { const x = roughRnd()*w, y = roughRnd()*h, rx = 14+roughRnd()*28, ry = 7+roughRnd()*15, a = g.createRadialGradient(x,y,1,x,y,Math.max(rx,ry)); a.addColorStop(0,'rgba(82,88,96,.72)'); a.addColorStop(.66,'rgba(105,111,118,.42)'); a.addColorStop(1,'rgba(221,221,221,0)'); g.fillStyle=a; g.fillRect(x-rx,y-ry,rx*2,ry*2); } }, [1, 1], false);
+  asphaltRoughness.repeat.copy(asphalt.repeat);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(NB * PITCH + 160, NB * PITCH + 160), new THREE.MeshStandardMaterial({ map: asphalt, roughnessMap: asphaltRoughness, bumpMap: asphaltRoughness, bumpScale: .035, roughness: .88, metalness: .1 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   let tris = 0;
   for (const [m, list] of batch) { const g = BGU.mergeGeometries(list, false); tris += g.index ? g.index.count / 3 : g.attributes.position.count / 3; const me = new THREE.Mesh(g, m); me.castShadow = m !== glowM; me.receiveShadow = true; me.userData.static = 1; scene.add(me); }
@@ -452,8 +463,24 @@ export function startOpen(ROOT, ASSET) {
 
   // ---------- simulation ----------
   const clampCam = () => { pitch = Math.max(.02, Math.min(1.1, pitch)); };
+  const COLLISION_CELL = 16, colliderGrid = new Map(); let colliderGridCount = -1;
+  const colliderCandidates = (x, z, r) => {
+    if (colliderGridCount !== colliders.length) {
+      colliderGrid.clear();
+      for (let i = 0; i < colliders.length; i++) { const c = colliders[i];
+        for (let gx = Math.floor(c.x0 / COLLISION_CELL); gx <= Math.floor(c.x1 / COLLISION_CELL); gx++) for (let gz = Math.floor(c.z0 / COLLISION_CELL); gz <= Math.floor(c.z1 / COLLISION_CELL); gz++) { const key = gx + ',' + gz; if (!colliderGrid.has(key)) colliderGrid.set(key, []); colliderGrid.get(key).push(i); }
+      }
+      colliderGridCount = colliders.length;
+    }
+    const found = [], seen = new Set();
+    for (let gx = Math.floor((x-r)/COLLISION_CELL); gx <= Math.floor((x+r)/COLLISION_CELL); gx++) for (let gz = Math.floor((z-r)/COLLISION_CELL); gz <= Math.floor((z+r)/COLLISION_CELL); gz++) {
+      const bucket = colliderGrid.get(gx + ',' + gz); if (!bucket) continue;
+      for (const i of bucket) if (!seen.has(i)) { seen.add(i); found.push(colliders[i]); }
+    }
+    return found;
+  };
   const collide = (x, z, r) => {
-    for (let it = 0; it < 3; it++) for (const c of colliders) {
+    for (let it = 0; it < 3; it++) for (const c of colliderCandidates(x, z, r)) {
       if (x < c.x0 - r || x > c.x1 + r || z < c.z0 - r || z > c.z1 + r) continue;
       const nx = Math.max(c.x0, Math.min(x, c.x1)), nz = Math.max(c.z0, Math.min(z, c.z1)); let dx = x - nx, dz = z - nz; const d = Math.hypot(dx, dz);
       if (d >= r) continue;
@@ -875,7 +902,7 @@ export function startOpen(ROOT, ASSET) {
     posEl.textContent = Math.round(player.x) + ', ' + Math.round(player.z);
   };
   const resize = () => { const w = rw(), h = rh(); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 1 ? 76 : 68; cam.updateProjectionMatrix(); };
-  on('resize', window, resize); resize();
+  on('resize', window, resize); on('change', orientation, () => { ROOT.dataset.rot = orientation.matches ? '1' : '0'; ui.classList.toggle('rotated', orientation.matches); resize(); }); resize();
 
   // ---- adaptive quality ladder: 1 rain off, 2 render scale .85, 3 shadow map 512, 4 street shadows off, 5 half particles
   let qLvl = 0, qEma = 16, qBad = 0, qHalf = false;
@@ -897,7 +924,7 @@ export function startOpen(ROOT, ASSET) {
   raf = requestAnimationFrame(frame);
   console.log('open city: tris merged', Math.round(tris), 'buildings', bld.length, 'colliders', colliders.length);
   return {
-    dispose() { disposed = true; try { audio.dispose(); } catch (_) {} try { vfx.dispose(); } catch (_) {} cancelAnimationFrame(raf); for (const [t, tg, f, o] of L) tg.removeEventListener(t, f, o); renderer.dispose(); css.remove(); },
+    dispose() { disposed = true; try { audio.dispose(); } catch (_) {} try { vfx.dispose(); } catch (_) {} cancelAnimationFrame(raf); for (const [t, tg, f, o] of L) tg.removeEventListener(t, f, o); renderer.dispose(); envMap.dispose(); asphaltRoughness.dispose(); css.remove(); },
     dbg: { setCam: v => { dbgCam = v; }, crowd, collide, get colliders() { return colliders; }, get hero() { return hero; }, cine, cineApply, cineEnd, fires, openMap, setQMode: m => { qMode = m; updQ(); }, playIntro, vfx, scene, cam, setQ, get qLvl() { return qLvl; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), hurt: n => hurtPlayer(n), bloodAt, diff: () => [dIdx, assist], setDiff: (d, a) => { dIdx = d; assist = a; updSet(); }, setB, asB, get mIdx() { return mIdx; }, get flags() { return [armed, drones, hostile]; }, puzzle: () => ({ solved: puzzleSolved, on: puzzleOn }), doSave, solveP: () => { for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { if (SOL[r + ',' + c] != null) rot[r][c] = SOL[r + ',' + c]; } return checkP(); }, audio, setMission, MISSIONS, player0: player, doScan, tracerOn: () => tracers.some(t => t.life > 0), enemies, pickups, hurt: hurtPlayer, combat, inside: () => colliders.some(c => player.x > c.x0 + .3 && player.x < c.x1 - .3 && player.z > c.z0 + .3 && player.z < c.z1 - .3), player, keys, inp, step, place, drawMini, set(o) { if (o.yaw != null) yaw = o.yaw; if (o.pitch != null) pitch = o.pitch; if (o.x != null) player.x = o.x; if (o.z != null) player.z = o.z; if (o.dist != null) dist = camDist = o.dist; }, stats: () => ({ en: enemies.length, alive: enemies.filter(e => !e.dead).length, kills: player.kills, hp: player.hp,  tris, bld: bld.length, col: colliders.length, calls: renderer.info.render.calls, ready: !!hero }), setNoRender(v) { noRender = v; } },
   };
 }

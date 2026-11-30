@@ -10,7 +10,7 @@
 // 5) createLightning        : برق ورعد سينمائي بدون أي ضوء إضافي
 //
 // ---------- مثال الاستخدام ----------
-//   import * as R from './aegis-realism.js';
+//   import * as R from './realism.js';
 //
 //   const aq = R.createAdaptiveQuality(renderer, { onChange: () => resizeAll() });
 //   const atmo = R.createDistrictAtmosphere(THREE, [
