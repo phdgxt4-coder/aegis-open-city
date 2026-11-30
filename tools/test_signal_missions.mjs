@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import { advanceSignalState, createSignalState, isSignalMissionComplete, signalPlayStyle } from '../signal-missions.js';
+
+let state = createSignalState();
+assert.equal(isSignalMissionComplete(3, state, { towerDistance: 7 }), false, 'M04 requires strict <7m range');
+assert.equal(isSignalMissionComplete(3, state, { towerDistance: 6.99 }), true, 'M04 completes inside 7m');
+state = advanceSignalState(state, { type: 'collect-part', index: 0 });
+assert.deepEqual(state.parts, [true, false, false]);
+assert.equal(isSignalMissionComplete(4, state), false, 'one unique battery is not enough');
+state = advanceSignalState(state, { type: 'collect-part', index: 0 });
+assert.equal(state.parts.filter(Boolean).length, 1, 'duplicate pickup cannot count twice');
+state = advanceSignalState(state, { type: 'collect-part', index: 1 });
+assert.equal(isSignalMissionComplete(4, state), false, 'two unique batteries are not enough');
+state = advanceSignalState(state, { type: 'collect-part', index: 2 });
+assert.equal(isSignalMissionComplete(4, state), true, 'all three unique batteries complete M05');
+state = advanceSignalState(state, { type: 'scan-drone', index: 0 });
+assert.equal(signalPlayStyle(state), 'SCAN');
+assert.equal(isSignalMissionComplete(5, state), false, 'one disabled drone is not enough');
+state = advanceSignalState(state, { type: 'defeat-drone', index: 1 });
+assert.equal(isSignalMissionComplete(5, state), true, 'scan and combat both count for the two assigned drones');
+assert.equal(signalPlayStyle(state), 'COMBAT', 'COMBAT is recorded if any target is defeated');
+state = createSignalState(JSON.parse(JSON.stringify(state)));
+assert.equal(isSignalMissionComplete(5, state), true, 'mission state survives JSON save/resume');
+assert.deepEqual(state.parts, [true, true, true], 'collected objective parts survive JSON save/resume');
+assert.deepEqual(createSignalState({ parts: [true], drones: ['SCAN', 'bad', 'COMBAT'] }), { towerBriefingShown: false, firstPartDialogueShown: false, parts: [true, false, false], drones: ['SCAN', null] }, 'save hydration sanitizes mission state');
+assert.equal(signalPlayStyle(createSignalState()), null);
+console.log('Signal mission behavior tests passed.');

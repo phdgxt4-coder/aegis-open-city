@@ -90,7 +90,7 @@ export function createCampaignUI(host, options = {}) {
     actions.append(button('الإعدادات', () => { page = 'settings'; render(); }, ''));
     actions.append(button('اعتمادات وتراخيص', () => { page = 'credits'; render(); }, 'quiet'));
     body.appendChild(actions);
-    const note = el('div', 'aegis-note', 'حالة البناء: M01–M03 منفذة جزئيًا وانتقالاتها مختبرة آليًا؛ اختبار اللعب اليدوي والهاتف ما زال مطلوبًا. C01 حدث حواري مبسط وليس إخراجًا سينمائيًا كاملًا. M04–M09 شريحة لعب أولية، وبقية الحملة والمدن موثقة فقط.');
+    const note = el('div', 'aegis-note', 'حالة البناء: M01–M03 منفذة جزئيًا وانتقالاتها مختبرة آليًا؛ M04–M06 منفذة جزئيًا مع أهداف وحفظ ومسح/قتال واختبارات حالة آلية. اختبار اللعب اليدوي والهاتف ما زال مطلوبًا. C01 حدث حواري مبسط وليس إخراجًا سينمائيًا كاملًا. M07–M09 شريحة أولية، وبقية الحملة والمدن موثقة فقط.');
     body.appendChild(note);
   };
   const startNewGame = () => { if (onNewGame() === false) { alert('تعذّر حفظ النسخة الاحتياطية؛ لم يبدأ ملف جديد.'); return; } hide(); };
@@ -132,8 +132,10 @@ export function createCampaignUI(host, options = {}) {
           const live = missionNo >= 1 && missionNo <= 9;
           const status = missionNo >= 1 && missionNo <= 3
             ? `${missionNo === activeNo ? 'المهمة الحالية' : missionNo < activeNo ? 'ضمن التقدم الحالي' : 'ضمن الافتتاحية المتاحة'} — منفذة جزئيًا؛ انتقالات الحالة مختبرة آليًا واللعب اليدوي مطلوب`
-            : live
-              ? `${missionNo === activeNo ? 'المهمة الحالية' : missionNo < activeNo ? 'ضمن التقدم الحالي' : 'ضمن الشريحة المتاحة'} — شريحة لعب أولية غير مطابقة بالكامل`
+            : missionNo <= 6
+              ? `${missionNo === activeNo ? 'المهمة الحالية' : missionNo < activeNo ? 'ضمن التقدم الحالي' : 'ضمن الدفعة المتاحة'} — منفذة جزئيًا؛ أهداف التقدم والحفظ ومسارات المسح/القتال مختبرة آليًا، واللعب اليدوي مطلوب`
+              : live
+                ? `${missionNo === activeNo ? 'المهمة الحالية' : missionNo < activeNo ? 'ضمن التقدم الحالي' : 'ضمن الشريحة المتاحة'} — شريحة لعب أولية غير مطابقة بالكامل`
               : 'مواصفة مرجعية — غير منفذة بعد';
           card.append(el('span','status',status));
           list.appendChild(card);

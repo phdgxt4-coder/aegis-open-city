@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 const root = resolve(new URL('..', import.meta.url).pathname);
 const required = [
-  'index.html', 'open.js', 'audio.js', 'AegisVFX.js', 'realism.js', 'destruction.js', 'fallback_n3/open.js',
+  'index.html', 'open.js', 'signal-missions.js', 'audio.js', 'AegisVFX.js', 'realism.js', 'destruction.js', 'fallback_n3/open.js',
   'vendor/three.module.min.js',
   'vendor/addons/loaders/GLTFLoader.js',
   'vendor/addons/utils/BufferGeometryUtils.js',
