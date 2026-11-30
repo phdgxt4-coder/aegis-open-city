@@ -13,7 +13,7 @@ const BPM = 96, STEP = 60 / BPM / 4;          // one 16th note
 const ROOTS = [55, 43.65, 65.41, 49];         // A F C G, one chord per bar
 const LV = { off: [0, 0, 0], calm: [1, 0, 0], combat: [1, 1, 0], boss: [1, 1, 1] };
 const CUT = { calm: 500, combat: 900, boss: 1500 };   // pad brightness per state
-const GAP = { shot: 0.045, hit: 0.035, enemyDie: 0.06, pickup: 0.05, playerHit: 0.15, ui: 0.04, bossWarn: 0.4, bossRoar: 0.6 };
+const GAP = { shot: 0.045, hit: 0.035, enemyDie: 0.06, pickup: 0.05, playerHit: 0.15, ui: 0.04, bossWarn: 0.4, bossRoar: 0.6, thud: 0.1, whistle: 0.3, coreOpen: 0.5 };
 const ARP = [0, null, 7, null, 12, null, 7, 3, 0, null, 7, null, 10, null, 7, null];
 
 export function createAudio() {
@@ -36,6 +36,8 @@ export function createAudio() {
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   };
 
+  const sUrls = {}, sBuf = {}, sBusy = {};
+  const decodeS = name => { if (sBuf[name] || sBusy[name] || !ctx || !sUrls[name]) return; sBusy[name] = 1; fetch(sUrls[name]).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then(x => { sBuf[name] = x; }).catch(() => { sBusy[name] = 0; }); };
   // ---------- context + graph (built on first touch) ----------
   function init() {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -297,7 +299,7 @@ export function createAudio() {
     sc.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.5);
     setTimeout(() => {
       sc.srcs.forEach(s => { try { s.stop(); } catch (e) { /* ignore */ } });
-      sc.gain.disconnect();
+      try { sc.gain.disconnect(); } catch (e) { /* ctx closed */ }
     }, 3000);
   }
   function applyAmbient() {
@@ -314,18 +316,22 @@ export function createAudio() {
   }
 
   // ---------- mobile unlock: first touch creates and resumes the context ----------
+  let closed = false;
   function unlock() {
+    if (closed) return;
     if (!ctx && !init()) return;
     if (ctx.state !== 'running') {
       const s = ctx.createBufferSource();              // silent buffer: iOS needs it inside the gesture
       s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0);
       ctx.resume();
     }
-    if (!unlocked) { unlocked = true; applyAmbient(); applyMusic(); }
+    if (!unlocked) { unlocked = true; applyAmbient(); applyMusic(); for (const n in sUrls) decodeS(n); }
   }
   // iOS only unlocks on touchend/click, so all of these are listened to (also re-resumes after interruptions)
-  ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(e => addEventListener(e, unlock, { passive: true }));
+  const UNLOCK_EV = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+  UNLOCK_EV.forEach(e => addEventListener(e, unlock, { passive: true }));
   let gamePaused = false;
+
   const onVis = () => {
     if (!ctx) return;
     try { if (document.hidden) { const r = ctx.suspend(); if (r && r.catch) r.catch(() => {}); } else if (!gamePaused) { const r = ctx.resume(); if (r && r.catch) r.catch(() => {}); } } catch (_) {}
@@ -334,8 +340,15 @@ export function createAudio() {
 
   return {
     play,
+    // sampled sounds (CC0 files): loadSample(name, url) then playSample(name, {loop, gain, bus, rate}) -> stop(fade)
+    loadSample(name, url) { sUrls[name] = url; if (unlocked) decodeS(name); },
+    playSample(name, o = {}) {
+      if (!unlocked || !ctx || ctx.state !== 'running') return null; const buf = sBuf[name]; if (!buf) { decodeS(name); return null; }
+      const s = ctx.createBufferSource(); s.buffer = buf; s.loop = !!o.loop; s.playbackRate.value = o.rate || 1; const g = ctx.createGain(); g.gain.value = 0; s.connect(g); g.connect(bus[o.bus || 'sfx']); const t = ctx.currentTime; g.gain.setTargetAtTime(o.gain == null ? 1 : o.gain, t, o.fadeIn || 0.05); s.start(t);
+      return (fade = 0.4) => { try { g.gain.setTargetAtTime(0, ctx.currentTime, fade / 3); s.stop(ctx.currentTime + fade + .2); } catch (_) {} };
+    },
     setPaused(p) { gamePaused = !!p; if (!ctx) return; try { const r = p ? ctx.suspend() : (document.hidden ? null : ctx.resume()); if (r && r.catch) r.catch(() => {}); } catch (_) {} },
-    dispose() { document.removeEventListener('visibilitychange', onVis); try { if (ctx) { const r = ctx.close(); if (r && r.catch) r.catch(() => {}); } } catch (_) {} },
+    dispose() { document.removeEventListener('visibilitychange', onVis); try { if (amb) { amb.dead = true; amb.stops.forEach(f => f()); amb = null; } } catch (_) {} UNLOCK_EV.forEach(e => removeEventListener(e, unlock)); clearInterval(mus.timer); mus.timer = 0; clearTimeout(mus.stopT); (mus.offT || []).forEach(t => clearTimeout(t)); closed = true; try { if (ctx) { const r = ctx.close(); if (r && r.catch) r.catch(() => {}); } } catch (_) {} },
     setAmbient(name) { want.ambient = name; if (unlocked) applyAmbient(); },
     setMusic(state) { want.music = state; if (unlocked) applyMusic(); },
     setVolume(name, v) {
