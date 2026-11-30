@@ -1,87 +1,159 @@
 # AEGIS: Fallen City (لعبة 3D للموبايل)
 
-لعبة أكشن مدينة مفتوحة بتتفتح في المتصفح، مبنية على three.js، وواجهتها بالعامية المصرية. بتبدأ بمشهد افتتاحي سينمائي لمدينة عايشة وبعدين الانفجار والدمار، وبعدها بتتحرك بحرية في المدينة وتخلص المهمات. القصة (11 فصل) بتاعة عمرو.
+> هذا الملف مكتوب من السجل الفعلي للمحادثات والملفات (واتساب بين عمرو والمساعد، من 27 إلى 30 نوفمبر 2026). أي حاجة مش مسجلة مكتوب جنبها "غير معروف". مفيش حاجة هنا متخمنة.
+> *This README is built from the recorded WhatsApp history and the repo. Anything not recorded is marked "unknown". Nothing is invented.*
 
-*AEGIS: Fallen City is a phone-first, landscape-only HTML5 3D open-city action game. It opens in a mobile browser, with a cutscene intro and then free roaming. Plain static files, no build step, no API keys.*
-
-## تشغيلها على الموبايل
-1. شغّل الملفات على سيرفر http (مش file://) أو افتح النسخة المستضافة لو متاحة.
-2. افتح الرابط في Chrome أو Safari والموبايل أفقي (landscape).
-3. الجزء الشمال من الشاشة عصا حركة، الجزء اليمين بيحرّك الكاميرا، وزرار "مسح" للمسح. على الكمبيوتر: WASD، Shift للجري، Q/E للكاميرا، F للمسح.
-
-## تشغيلها على الكمبيوتر
-
-    python3 -m http.server 8000
-    # open http://localhost:8000
-
-## الهيكل
-| ملف | محتواه |
-|---|---|
-| index.html | الصفحة والواجهة |
-| open.js | اللعبة نفسها: المدينة، المباني (مناطق مختلفة)، العربيات، الناس، المهمات، المشهد الافتتاحي |
-| AegisVFX.js, realism.js, destruction.js | المؤثرات والانهيار والواقعية |
-| audio.js | الصوت |
-| models/ | الشخصيات والمجسمات والأصوات |
-| vendor/ | three.js r180 (MIT) |
-| fallback_n3/open.js | سلسلة المهمات القديمة |
-
-## الحالة بصراحة (Honest status)
-- اتجرّبت بمتصفح على الكمبيوتر بس. **ما اتجرّبتش على موبايل حقيقي**، وتوقيت المشهد الافتتاحي والصوت ما اتسمعوش على جهاز حقيقي.
-- لسه ناقص: العمالقة (الأعداء الكبار)، مناطق جديدة، تطوير البدلة، الإعدادات.
-- الحفظ في localStorage بمفتاح aegis_open_v2.
-
-## الخامات والتراخيص (Credits and licences)
-- **models/body, hair_buzzed, ual, outfit, gear:** تفاصيلها في ASSETS_LICENSES.md (Quaternius CC0 وغيرها). ملاحظة: صفحة ترخيص Quaternius اتغيّرت حسب ما قيل، ومتراجعتش على الموقع نفسه.
-- **models/chad, kate, megan, steve (وملفات _walk و _run):** شخصيات وحركات من Mixamo (Adobe). **ترخيص Mixamo ما بيسمحش بإعادة توزيع الملفات كمصدر مستقل، عشان كده الريبو لازم يفضل private.**
-- **models/p_*.glb** (طوب، حطام، هيكل، عربيات مكسورة وبوليس): مصدرها وترخيصها **ما اتوثقوش في الريبو لسه**، ولازم يتراجعوا قبل أي نشر عام.
-- **models/s_*.mp3** (أصوات): مصدرها وترخيصها **ما اتوثقوش لسه**، وده لازم يتراجع قبل أي نشر عام.
-- **vendor/:** three.js (MIT).
-- المباني والعربيات والروبوتات والمؤثرات متولدة بالكود.
+**الريبو لازم يفضل Private.** فيه شخصيات Mixamo (Adobe)، وترخيصها ما بيسمحش بإعادة التوزيع كملفات مستقلة. (Keep this repo private: it contains Mixamo characters, which cannot be redistributed as standalone files.)
 
 ---
 
-## ملاحظات من الـREADME السابق (kept from the earlier README)
+## 1. فكرة اللعبة
 
-Open-world Nova City prototype. Egyptian Arabic UI, landscape layout, plain static files (three.js r180 included in vendor/, no build step, no API keys).
+لعبة أكشن 3D ببنية "مدينة مفتوحة"، بتتفتح في متصفح الموبايل وهو أفقي (landscape فقط، من غير رسالة "لف الجهاز"). الواجهة بالعامية المصرية. القصة قصة عمرو هو، وهو اللي قال "قصتي أحسن" (27 نوفمبر 2:44 م) واختار الاسم **AEGIS** (28 نوفمبر 6:33 م، الاختيار رقم 3 من 6 أسماء).
 
-## Run (old notes)
-ES modules need http, not file://.
+القصة (11 فصل، من رسائل عمرو يوم 27 نوفمبر 2:33 إلى 3:00 م):
+1. A Perfect World (العالم المثالي): الشاشة سودة، طفل بيسأل أبوه "Dad... do robots dream?"
+2. The Signal (الإشارة): 18 مارس 2098، بعد زيارة Helix Core.
+3. The Vanishing (المدينة التي اختفت): 24 مارس 2098، بعد رسالة "WE ARRIVE IN 173 DAYS."
+4. First Contact (الاتصال الأول)
+5. Blackout (اليوم الذي انطفأ فيه العالم)
+6. Fall of Nova (سقوط نوفا)
+7. The Resistance (المقاومة)
+8. Ghosts of Tomorrow (أشباح الغد)
+9. Omega Protocol (بروتوكول أوميجا)
+10. The Last Stand (الموقف الأخير)
+11. Project AEGIS (المشروع الذي غيّر التاريخ)
 
-    cd aegis-open-city
-    python3 -m http.server 8000
-    # open http://localhost:8000
+ملاحظات صريحة:
+- عمرو بعت كمان مجموعة تانية من وثائق التصميم بعناوين فصول مختلفة (مثلا Titan War، The Lost Memory، The Future War، Broken Timeline، The Last War، Project Genesis). المساعد ما وفّقش بينهم في أي وثيقة مكتوبة. **غير معروف** أي ترتيب هو النهائي غير ما عمرو يقوله. القاعدة المسجلة: قصة عمرو هي الأساس، وأي إضافة بعد ما يخلص هو، وهو اللي يقرر شكلها.
+- يوم 28 نوفمبر 10:49 م عمرو بعت خطة عالم من 7 مدن (Nova City، White Horizon، Crimson Desert، Ocean Frontier، Eclipse Station، Green Valley، The Dead Zone) ووثائق Ethan Vale، وقال إن آخر قصة بعتها هي المرجع.
+- أشياء قالها عمرو عن اللعبة: لعبة قصة مش مجرد روبوتات، بشر واقعيين مختلفين، كل مدينة ليها "روح" مختلفة، دم على البشر (والآلات شرر وزيت)، مشهد افتتاحي سينمائي الدمار فيه يفضل لآخر اللعبة، جودة احترافية، وما يجربش غير لما يشوف صورة تعجبه.
 
-Phone: left half of the screen is a floating stick, right half drags the camera, the "مسح" button scans. Desktop: WASD, Shift to run, Q/E camera, F scan.
+## 2. إزاي تفتحها
 
-## Validation
+- **على الموبايل:** افتح الرابط المستضاف (Instinct File) في Chrome أو Safari والموبايل أفقي: https://files.instinct.com/sajvknfnjelw-aegis-open-city-phase-1 (أي حد معاه اللينك يقدر يفتحه).
+- **على الكمبيوتر من الريبو:** ES modules محتاجة http مش file://:
 
-Run the lightweight pre-push check from the repository root:
+      python3 -m http.server 8000
+      # open http://localhost:8000
+
+  ملحوظة: ملفات النماذج والأصوات في models/ هي نفسها ملفات الريبو. لو شغلتها من سيرفر ثابت جرب تتأكد إن الأسماء .glb و .mp3 زي ما في index.html. (تم تجربة النسخة الثابتة دي على متصفح كمبيوتر فقط.)
+- **التحكم:** الشمال عصا حركة، اليمين بيحرك الكاميرا، زرار "مسح". كمبيوتر: WASD، Shift للجري، Q/E للكاميرا، F للمسح.
+
+## 3. الملفات
+
+| ملف | محتواه |
+|---|---|
+| index.html | الصفحة والواجهة |
+| open.js | اللعبة: المدينة، المباني حسب المنطقة، العربيات، الناس، المهمات، المشهد الافتتاحي |
+| AegisVFX.js, realism.js, destruction.js | مؤثرات، واقعية، انهيار المباني |
+| audio.js | الصوت |
+| models/ | شخصيات (Quaternius و Mixamo)، مجسمات p_*، أصوات s_* |
+| vendor/ | three.js r180 (MIT) |
+| fallback_n3/open.js | سلسلة المهمات الأقدم (n3) |
+| ASSETS_LICENSES.md | جدول تراخيص أولي (ما اتحدّثش للملفات الجديدة) |
+
+## 4. اللي اتعمل بالترتيب (من السجل)
+
+**27 نوفمبر (اليوم الأول):** عمرو دخل على Instinct وبعت قصته وملفات التصميم (World Bible وفصول وملفات إنتاج). المساعد بنى نسخ v1 إلى v4 (v1 كانت موجات أعداء على قصة المساعد، وعمرو رفضها وقال "قصتي أحسن"). اتحدد: لعبة ويب مش تطبيق (4:45 م)، أفقي فقط. بعدها عمرو نقل التركيز لمشروع تاني (Basira) وجمّد AEGIS.
+
+**28 نوفمبر:**
+- 5:17 م: عمرو رجّع AEGIS للشغل وبعت فيديو بخمس مواقع أصول وقوايم مواقع أصول مجانية.
+- 5:33 م إلى 7 م: عمرو بيشغّل أدوات ذكاء اصطناعي خارجية بالبرومتات اللي المساعد بيكتبها (القسم 5).
+- 5:46 م: أول لقطة من نسخة three.js الجديدة (v5): شارع بالمطر والأسفلت المبلول والواجهات المنورة.
+- 5:47 إلى 6:05 م: شخصيات Quaternius (بشر بنسب حقيقية) بدل الروبوتات، أنيميشن حقيقي، هدوم/دروع، دخول القصة (11 فصل، 3 مناطق، 4 تايتنز في النسخة دي) وخلط العربي والإنجليزي اتظبط.
+- 6:03 م: أول تايتن (Atlas). 6:05 م: الأربع تايتنز (Atlas، Leviathan، Omega Prime، Vortex Prime). 6:07 م: أول لينك تجربة لنسخة v5 (13 ميجا).
+- 6:13 م: حساب الفريق التاني لعبها 15 دقيقة ورجع بـ 10 أخطاء.
+- 6:38 م: اتفق على الدم: على البشر فقط.
+- 7:48 م إلى 9:08 م: واجهة اللعب، فيديو 14 ثانية، المناطق الأربع (Nova City، Crimson Desert، Helix Core، VORTEX) كلها بتتلعب على النسخة المنشورة. اتجربت بلمس محاكى في متصفح كمبيوتر على النسخة المنشورة بعرض 844 فقط، مش على موبايل حقيقي.
+- 10:26 م إلى 11:14 م: التحول لـ **مدينة مفتوحة**: Nova City، أول 6 مهام، روبوتات AEGIS، خريطة صغيرة. عمرو بعت خطة العالم السبع مدن. اتعمل ريبو خاص `aegis-open-city` (بواسطة حساب القائد).
+
+**29 نوفمبر (نسخ 27 إلى 49):**
+- نسخة 27: الخريطة الكاملة (الخريطة الصغيرة بتفتح بالضغط).
+- 2 م إلى 2:40 م: عمرو انتقد الشكل وبعت ملفات AI خارجية (fire.js، facades.js، postfx.js، citygen.js، rain.js، character، AegisVFX، aegis-realism، aegis-destruction). المساعد راجعهم ودمج جزء منهم بعد قرار مراجعة مكتوب (القسم 5).
+- نسخة 31 إلى 32: **المشهد الافتتاحي** (حوالي 87 ثانية بتخطي، بعدين اتحدد 45 ثانية): شاشة سودة "YEAR 2098"، مدينة حية، جملة الطفل لأبوه، انفجار وحرائق، AEGIS.
+- نسخة 36: حي المال. نسخة 37: السوق. نسخة 40: عربيات مدمرة، أنقاض، برج مهدم. نسخة 41: نيران. نسخة 44: نظام النار والدخان. نسخة 45: إصلاح بج الدم. نسخة 46: 8 ناس Mixamo في زحمة الافتتاح. نسخة 47: 5 أصوات Freesound في الافتتاح (ما اتسمعتش). (باقي الأرقام 28 إلى 30 و33 إلى 35 و38 و39 و42 و43 و48 و49: **تفاصيلها غير مسجلة هنا**.)
+- 2:46 م إلى 3:03 م: عمرو طلب إن المساعد يسجل في مواقع أصول بإيميله: Freesound (اتسجل واتفعل)، Zapsplat (اتسجل)، Adobe/Mixamo (اتسجل بكود وصل لإيميل عمرو)، Sketchfab (فشل).
+- 4:48 م: عمرو **ألغى** المشروع نهائيا. الملفات والريبو فضلوا من غير حذف.
+- 9:35 م: عمرو قال "كملوا في اللعبة". نسخة 49: رجعت تشتغل، مجربة على كروم كمبيوتر بصفر أخطاء، مش على موبايل ولا صوت.
+
+**30 نوفمبر:**
+- نسخة 50: ناس بتبص لفوق وروبوتات بتلف راسها قبل الانفجار.
+- 7:59 م: عمرو أكد إن AEGIS هو المشروع الوحيد دلوقتي.
+- نسخة 51: عربيات المشهد الافتتاحي بقى ليها 4 عجلات بتلف.
+- بعدها: تنوع مباني حسب المنطقة (حي المال: أبراج زجاج ومتدرجة وآرت ديكو، وسط البلد: متدرجة وزجاج، الصناعي: مخازن بأسقف مسننة أو جملون وأبراج مداخن، السكني: أسقف جملونية وبلكونات، التجاري: خليط). النسخة دي هي اللي في الريبو الآن.
+- 8:08 م: الرفع الأول على GitHub (commit 3f98226) وبعده README.
+
+## 5. البرومتات اللي اتبعتت للأدوات التانية وإيه اللي رجع
+
+عمرو كان بينقل البرومتات بنفسه ويبعت الردود. هو قال بوضوح إنه مش هيسمّي أنهي رد من أنهي أداة. لكن البرومتات المسجلة مكتوب فيها اسم الأداة اللي المساعد قال يبعتها لها.
+
+**28 نوفمبر، مقارنة أولية:**
+- Manus (5:33 م): "ابني لعبة حرب 3D لمتصفح الموبايل في ملف HTML واحد: شارع كثيف وقت الغروب، موجات أعداء". من غير قصة ولا أسماء عشان المقارنة تبقى على التنفيذ. **رجع:** ملف hold-the-street.html + zip + ملفات تانية (code-review، error-tracker، owner-console، INTEGRATION.md، README بالعربي). شغّال، الشخصيات مكعبات.
+- Grok (5:34 م): نفس الفكرة في ملف HTML واحد من غير شرح. ثم برومت تحسين (5:35 م) ثم ملحق "أفقي" لـ Grok و Manus (5:37 م) ثم برومت إصلاح لخطأ قوس في سطر قرن الميك (5:37 م) ثم برومت تاني (5:41 م) عن الأعداء بعيد أوي. **رجع:** ملف 17 ألف حرف ما اشتغلش (خطأ قوس)، وبعد الإصلاح اشتغل بس ضعيف. المساعد حكم إن Manus كسب الجولة.
+
+**28 نوفمبر، دفعة الشغل الحقيقي (5:47 إلى 6:44 م):**
+- Grok (5:47 م): وحدة CharacterAnimator لأنيميشن الشخصية. (رجع كود. استخدم المساعد فكرة الرجوع للحركة السابقة بعد الضرب، وصلح ثغرة وزن الحركات.) برومت تاني (6:07 م) لنسخة محسنة. (رجعت نسخة أحسن.)
+- مواصفة ضبط (tuning spec) بأرقام: برومت 5:47 م. **رجع** مواصفة (ارتفاع الجندي 1.9 م، خطة تخفيض الجودة على الموبايل). المساعد أخد منها أرقام الرؤية وخطة التخفيض ورفض 10 موجات لكل منطقة.
+- Manus (6:00 م) وGrok (6:00 م): برومتات شغل على AEGIS (نصها في السجل). Manus (6:07 م): معركة تايتن Leviathan. **رجع** ملف قتال Leviathan (4 مسيّرات بخط تصويب قبل الضرب).
+- Manus (6:42 م): معركة ATLAS كاملة في ملف واحد. Manus (6:24 م): معركة VORTEX PRIME. Manus (6:35 م): شاشات اللعبة كلها (بداية، اختيار مرحلة، إيقاف، إلخ). **رجع** شاشات وطبقة واجهة، دخلت اللعبة.
+- Claude (6:07 م): نصوص عربية: سطر نهاية لكل منطقة وتعريف أعضاء الفريق. ثم (6:17 م) نصوص الواجهة بالعامية، (6:18 م) نص التعليم، (6:19 م) تنضيف نص القصة، (6:21 م) تصميم معارك الزعماء الأربعة، (6:25 م) محرك صوت audio.js بـ Web Audio بدون ملفات، (6:35 م) تصميم الأعداء العاديين، (6:40 م) شكل المناطق الأربعة، (6:44 م) اختبار شكل شارع من Nova City. **رجع:** نصوص (اتحطت زي ما هي مع تصحيح سطر إيثان لأنه اللاعب)، تصميم الزعماء (دخل زي ما هو)، audio.js (دخل)، دليل شكل المناطق (دخل).
+- z.ai (6:08 م): واجهة عربية جاهزة كملف HTML واحد. **رجع:** تفاصيل ما رجع من z.ai تحديدا **غير معروفة** في السجل اللي راجعته (المساعد ذكر ملف "طبقة الواجهة" اللي دخل اللعبة، وما اتحددش مصدره).
+- Grok (6:24 م): city.js مولّد المدينة. رجع، وبعده تحسين (6:31 م) ثم إصلاح (6:35 م). اتصلحت: الـ draw calls وإضاءة وكابلات وخطوط العبور.
+- Grok (6:39 م): نظام الدم للبشر في fx.js. ثم (6:41 م) إصلاح fx.js. رجعت نسخ (fx.js) واتحولت للبيلد.
+- Manus (6:52 م): مواصفة الدم والروبوتات والطلق والاختراق (ملف). **رجع:** رفض جزء الدم البشري (ملاحظة في الملفات)، المساعد قال الدم هيفضل لأنه كلام عمرو.
+- "شكل المدينة" (6:44 م لـ Claude): نتيجة الشكل المرجعي اتبنت بواسطة فريق المساعد نفسه (nova_city_look_test.html) لأن عمرو ما أرسلهاش.
+
+**29 نوفمبر (ملفات رجعت من أدوات خارجية):**
+- fire.js، facades.js، postfx.js، citygen.js، rain.js، character.js، وبعدين AegisVFX.js، aegis-realism.js، aegis-destruction.js، وملفين Unreal C++ وملف HTML لمحاكاة دمار.
+- **أنهي أداة عملت كل ملف: غير معروف.** عمرو نفسه قال "تقريبا مانوس كلاود أو جروك واحد من دول".
+- قرار المراجعة المسجل: fire.js (سليم لكن يزود الرسمات)، facades.js (بيكسر تجميع المباني، فاتاخدت أفكاره بس)، postfx.js (بيشيل نعومة الحواف، اتأجل لتجربة موبايل)، citygen.js (بيبدل شبكة الشوارع، فاتاخدت فكرة شخصية كل حي بس)، ملفات Unreal اتتجاهلت. بعد كده AegisVFX و realism و destruction اتدمجوا في الريبو (موجودين).
+- 4:40 م: قايمة ~50 تحسين من "المراجع" (عمرو نقلها): الحفظ، الأداء، الوصولية وغيره. اتحفظت والمساعد قال هيقراها.
+
+## 6. المواقع والأدوات والأصول المستخدمة
+
+- **Quaternius** (CC0، حسب صفحات الباك): Universal Base Characters، Universal Animation Library، Modular Outfits. أنظر ASSETS_LICENSES.md. تنبيه: صفحة ترخيص Quaternius قيل إنها اتغيرت 28/8/2026 ولم تُراجع على الموقع.
+- **Mixamo (Adobe)**: شخصيات chad / kate / megan / steve ومعاها حركات مشي وجري. **ترخيص مش بيسمح بإعادة التوزيع كملفات مستقلة.**
+- **Freesound**: 5 أصوات في الافتتاح بحسب تقرير النسخة 47 (انهيار، ركام، انفجارات بعيدة، مدفعية). **أي ملف s_*.mp3 جاي من Freesound بالظبط وترخيص كل واحد (CC0 أو CC-BY أو غيره): غير موثق في الريبو. لازم يتراجع قبل أي نشر، وCC-BY بيحتاج ذكر المؤلف.** باقي ملفات s_*.mp3 (14 ملف إجمالا): مصدرها غير موثق.
+- **p_*.glb** (طوب، حطام، هيكل، عربيات مكسورة وبوليس): التقرير قال "موديلات من الموارد المجانية" (Kenney مذكور كمصدر في الخطة). **المصدر والترخيص الدقيق لكل ملف: غير موثق.**
+- **three.js r180** (MIT): vendor/.
+- مواقع اتبعتت أو اتفحصت ولم تُستخدم أو اتشالت: Poly Pizza (كان بيحجب الفحص)، Renderpeople (شروطهم تمنع التسليم من لعبة أونلاين)، Zapsplat وSFXMint وIncompetech (حساب أو ذكر مصدر)، Ready Player Me، Cozu (ذكر مصدر)، Sketchfab (فشل التسجيل). أدوات خارجية استخدمها عمرو: Manus، Grok، Claude، z.ai.
+- أدوات المساعد: three.js، Web Audio (الصوت الأصلي متولّد بالكود في audio.js)، Instinct Files (الاستضافة)، متصفح headless لالتقاط اللقطات.
+
+## 7. اللي لسه ناقص (بالحرف)
+
+- **ما اتجربتش على موبايل حقيقي أبدا.** أداء، لمس، توقيت المشهد الافتتاحي، الحرارة، 60 فريم: كله غير مجرب. ما اتسمعش أي صوت على جهاز حقيقي.
+- العمالقة (4 تايتنز كبوسات) في المدينة المفتوحة: **مش موجودين** فيها. (كانت موجودة في نسخة v5 المنفصلة القديمة بمعارك أولية.)
+- المناطق الجديدة (Crimson Desert، Helix Core، VORTEX وباقي الـ 7 مدن): مش موجودة في المدينة المفتوحة. بس Nova City.
+- مشاة وناس ماشيين في الشارع كجزء من اللعب (مش بس في المشهد الافتتاحي) وLOD للزحمة البعيدة.
+- تطوير البدلة (suit progression) والإعدادات.
+- دخول المباني، المهمات الكتير (الخطة 70 إلى 80 مهمة رئيسية)، باقي فصول القصة داخل اللعب.
+- شكل الدم لسه نقط حمرا مش مقنع (تقرير النسخة 47). الدخان مش باين في اللقطات.
+- ملصقات الدمار على الواجهات، شوارع جانبية، تظليل حسب الحي.
+- بنود المراجعة: notch safe areas، اهتزاز، حساسية، رؤية الأعداء، وضع 30 فريم، مستوى الصوت، عمى الألوان.
+- مشكلة بصرية بلّغ عنها عمرو: "اللون الأبيض فوق الشخصية" (لقطة g50_ppl_v2). السبب **غير مؤكد**. محاولة إصلاح (ترتيب الرسم) متجربتش على نفس اللقطة.
+- ملف تراخيص كامل لكل الأصول الجديدة. التحقق من تراخيص p_* و s_*.
+- حجم الأصول حوالي 23 ميجا.
+
+## 8. الوضع مع الأدوات الأخرى والريبو
+
+- **تعديلات من خارج Instinct على الريبو (20:09 إلى 20:10 بتوقيت القاهرة، 30 نوفمبر):** commit `a18333d` ("Improve open city rendering and validation") و merge `1a18ade`، بنفس حساب GitHub. عمرو قال إن Manus بيعدل على الريبو، **لكن مصدر الـcommits دي مش مثبت من السجل**. اللي اتغير: open.js (سقف pixel ratio على الموبايل 1.5، ظلال أنعم PCFSoftShadowMap، إضاءة الواجهات والمحلات أهدى، أرضية الأسفلت أقل لمعان)، index.html (lang/dir عربي، viewport، العنوان، مسار الأصول بقى `./models/`)، tools/validate.mjs (فحص بناء ملفات)، وقسم Validation في هذا الملف (محفوظ تحت). لم يتم تغيير أو حذف أي منها في commit الـREADME ده. محدش من Instinct جرّب شكل تعديلات الإضاءة دي بالعين.
+- الريبو: `phdgxt4-coder/aegis-open-city` (private). قبل الرفع الأول آخر commit كان b0be78b (28 نوفمبر 11:56 م). لا يوجد أي commit تاني من أي طرف وقت الرفع.
+- الملف المستضاف بيتحدث بنسخة مستقلة عن الريبو.
+
+---
+
+## ملاحظات من الـREADME السابق (محفوظة)
+
+### Validation (أضافه commit خارجي، محفوظ)
+
+شغّل فحص ما قبل الرفع من جذر الريبو:
 
     node tools/validate.mjs
 
-It verifies the required static files and checks JavaScript syntax. The game has no build step or external runtime dependencies.
+بيتأكد من وجود الملفات الثابتة المطلوبة وبيفحص صيغة JavaScript. اللعبة من غير build step ولا اعتماد خارجي وقت التشغيل.
 
-## Current content
-Missions: Lost Signal, collect parts (Pulse Pistol), Security Drone, circuit puzzle, AEGIS machines, Financial District (reach). Save: localStorage key aegis_open_v2.
-fallback_n3/open.js is the previous mission chain. Copy it over open.js to restore it.
-
-## Excluded on purpose
-- Mixkit mp3 files (not redistributable). This build does not use any: all sound is generated in audio.js.
-- No secrets or tokens exist in these files.
-- The old 4-district build and 2D build are separate and not included.
-
-
-## Licences (earlier note)
-
-Per-file source and licence (models/):
-
-| File | Source | Licence | Verification |
-|---|---|---|---|
-| models/body.glb | Quaternius Universal Base Characters, Superhero Male (https://quaternius.com/packs/universalbasecharacters.html, https://quaternius.itch.io/universal-base-characters). Repacked from the Standard zip's glTF, textures resized to 1024 px | CC0 1.0 | Pack and itch pages say CC0. Not byte-compared (repacked) |
-| models/hair_buzzed.glb | Same pack, Hair_Buzzed (hairstyles, rigged to head bone) | CC0 1.0 | As above |
-| models/ual.glb | Quaternius Universal Animation Library, UAL1 Standard (https://quaternius.com/packs/universalanimationlibrary.html) | CC0 1.0 | Pack page says CC0. Byte-identical to the asset agent's UAL1_Standard file (7,618,436 bytes) |
-| models/outfit.glb | Soldier_Outfit_Parts_Male: resized from Quaternius Modular Character Outfits - Fantasy (https://quaternius.itch.io/modular-character-outfits-fantasy) | CC0 1.0 | Pack page says CC0. Byte-identical to the asset agent's file (2,240,836 bytes). Derivation is per the asset agent |
-| models/gear.glb | Soldier_Gear_Vest_Helmet_Backpack: generated by the asset agent's own code, no third-party source | Released CC0 by the author of the code | Byte-identical to the asset agent's file (49,380 bytes) |
-| vendor/ | three.js r180 and addons (https://github.com/mrdoob/three.js) | MIT | Keep the licence notice |
-
-Note: the Quaternius site-wide licence page reportedly changed on 2026-08-28 to a non-CC0 licence. Earlier CC0 releases stay CC0, but this was not checked on the site itself. Drones, robots, buildings, signs and effects are generated in code. Sound is generated in audio.js.
+- حفظ localStorage بمفتاح aegis_open_v2.
+- "ملفات Mixkit mp3 مش مضمّنة" (ملاحظة قديمة، لأن الصوت الأصلي متولد بالكود).
+- fallback_n3/open.js هو سلسلة المهمات السابقة، انسخه فوق open.js للرجوع.
+- شكر: الجدول الأصلي للتراخيص موجود في ASSETS_LICENSES.md.
