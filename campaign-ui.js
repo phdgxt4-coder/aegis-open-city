@@ -80,19 +80,20 @@ export function createCampaignUI(host, options = {}) {
     const body = rebuild();
     body.append(el('div', 'aegis-kicker', 'SIMULATION · NOVA CITY'), el('h1', 'aegis-title', 'البشرية مش رقم في نظام.'), el('p', 'aegis-sub', '2098. إيثان ڤيل يحاول حماية نورا، وفصل الجوقة عن شبكة الأرض من غير ما يمحو الآلات أو يترك المدنيين خلفه.'));
     const actions = el('div', 'aegis-actions');
-    if (!canContinue) actions.appendChild(button('ابدأ لعبة جديدة', () => { hide(); onNewGame(); }, 'primary'));
+    if (!canContinue) actions.appendChild(button('ابدأ لعبة جديدة', startNewGame, 'primary'));
     else {
       actions.append(button('كمّل', () => { hide(); onContinue(); }, 'primary'));
-      actions.appendChild(button('ابدأ لعبة جديدة', () => { if (confirm('بدء لعبة جديدة سيمسح تقدم AEGIS المحفوظ على هذا الجهاز. هل تريد المتابعة؟')) { hide(); onNewGame(); } }, 'quiet'));
+      actions.appendChild(button('ابدأ لعبة جديدة', () => { if (confirm('سيبدأ ملف لعب جديد، مع حفظ نسخة من التقدم الحالي في أرشيف محلي قبل المتابعة. هل تريد المتابعة؟')) startNewGame(); }, 'quiet'));
     }
     actions.append(button('اختيار فصل', () => { page = 'book'; bookTab = 'campaign'; selectedChapter = null; render(); }, ''));
     actions.append(button('دفتر القصة', () => { page = 'book'; bookTab = 'campaign'; selectedChapter = null; render(); }, ''));
     actions.append(button('الإعدادات', () => { page = 'settings'; render(); }, ''));
     actions.append(button('اعتمادات وتراخيص', () => { page = 'credits'; render(); }, 'quiet'));
     body.appendChild(actions);
-    const note = el('div', 'aegis-note', 'حالة البناء: M01–M03 افتتاحية قابلة للعب بعناصر ثلاثية الأبعاد إجرائية وحوارات نصية؛ C01 حدث حواري مبسط وليس إخراجًا سينمائيًا كاملًا. M04–M09 ما زالت شريحة لعب أولية، وبقية الحملة والمدن موثقة فقط.');
+    const note = el('div', 'aegis-note', 'حالة البناء: M01–M03 منفذة جزئيًا وانتقالاتها مختبرة آليًا؛ اختبار اللعب اليدوي والهاتف ما زال مطلوبًا. C01 حدث حواري مبسط وليس إخراجًا سينمائيًا كاملًا. M04–M09 شريحة لعب أولية، وبقية الحملة والمدن موثقة فقط.');
     body.appendChild(note);
   };
+  const startNewGame = () => { if (onNewGame() === false) { alert('تعذّر حفظ النسخة الاحتياطية؛ لم يبدأ ملف جديد.'); return; } hide(); };
   const renderBook = () => {
     const body = rebuild('دفتر القصة'); makeBack(body);
     const tabs = el('div', 'aegis-tabs');
@@ -127,10 +128,13 @@ export function createCampaignUI(host, options = {}) {
           if(m.failure) card.append(el('p','',`الفشل: ${m.failure}`));
           if(m.spec){const details=el('details');details.append(el('summary','', 'النص الكامل من المرجع'));details.append(el('p','',m.spec));card.appendChild(details)}
           const missionNo = Number(m.id.slice(1));
-          const progress = getProgress() || {};
-          const activeNo = Number(progress.activeMission || 1);
+          const activeNo = Number((getProgress() || {}).activeMission || 1);
           const live = missionNo >= 1 && missionNo <= 9;
-          const status = live ? (missionNo === activeNo ? 'قابلة للعب الآن' : missionNo < activeNo ? 'ضمن تسلسل اللعب الحالي' : missionNo <= 3 ? 'افتتاحية منفذة جزئيًا' : 'شريحة لعب أولية') : 'مواصفة مرجعية — غير منفذة بعد';
+          const status = missionNo >= 1 && missionNo <= 3
+            ? `${missionNo === activeNo ? 'المهمة الحالية' : missionNo < activeNo ? 'ضمن التقدم الحالي' : 'ضمن الافتتاحية المتاحة'} — منفذة جزئيًا؛ انتقالات الحالة مختبرة آليًا واللعب اليدوي مطلوب`
+            : live
+              ? `${missionNo === activeNo ? 'المهمة الحالية' : missionNo < activeNo ? 'ضمن التقدم الحالي' : 'ضمن الشريحة المتاحة'} — شريحة لعب أولية غير مطابقة بالكامل`
+              : 'مواصفة مرجعية — غير منفذة بعد';
           card.append(el('span','status',status));
           list.appendChild(card);
         }

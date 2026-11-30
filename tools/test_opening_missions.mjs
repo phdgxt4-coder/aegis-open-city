@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { advanceOpeningState, createOpeningState, FOLLOW_DISTANCE_METERS, isOpeningMissionComplete } from '../opening-missions.js';
+import { advanceOpeningState, appendSaveArchive, createOpeningState, FOLLOW_DISTANCE_METERS, isOpeningMissionComplete, migrateLegacyMissionIndex } from '../opening-missions.js';
 
 let state = createOpeningState();
 state = advanceOpeningState(state, { type: 'follow', meters: 30, following: false });
@@ -23,6 +23,25 @@ assert.equal(m02.signalRestored, false, 'Scanning alone does not restore the sig
 m02 = advanceOpeningState(m02, { type: 'pick-fuse' });
 m02 = advanceOpeningState(m02, { type: 'install-fuse' });
 assert.equal(isOpeningMissionComplete(1, m02), true);
+m02 = advanceOpeningState(m02, { type: 'pick-fuse' });
+assert.equal(m02.fuseCollected, false, 'M02 must not allow collecting the installed fuse again');
+assert.equal(m02.signalRestored, true, 'The repaired signal remains complete after an invalid repeat interaction');
+
+const legacySave = { v: 1, mIdx: 0, cells: 4, kills: 7, got: [1, 0], x: 12, z: -8 };
+const migratedLegacySave = { ...legacySave, mIdx: migrateLegacyMissionIndex(legacySave.mIdx, 9) };
+assert.equal(migratedLegacySave.mIdx, 3, 'A reproduced v1 save at M04 resumes at the new M04 campaign index');
+assert.equal(migratedLegacySave.cells, legacySave.cells, 'Legacy resources survive migration');
+assert.equal(migratedLegacySave.kills, legacySave.kills, 'Legacy combat progress survives migration');
+assert.deepEqual(migratedLegacySave.got, legacySave.got, 'Legacy collected-pickup flags survive migration');
+assert.equal(migrateLegacyMissionIndex(2, 9), 5, 'Legacy mission progress advances by the three new opening missions');
+assert.equal(migrateLegacyMissionIndex(99, 9), 9, 'Legacy progress is capped at the current mission count');
+assert.equal(migrateLegacyMissionIndex(-1, 9), 0, 'Invalid legacy mission indices do not advance progress');
+
+const previousSave = JSON.stringify(legacySave);
+const archive = appendSaveArchive([], previousSave);
+assert.deepEqual(archive, [previousSave], 'Starting a new game keeps an exact copy of the previous local save');
+assert.deepEqual(appendSaveArchive(archive, ''), archive, 'Empty saves are not added to the archive');
+assert.deepEqual(appendSaveArchive(['a', 'b', 'c'], 'd', 3), ['b', 'c', 'd'], 'The archive stays bounded without dropping newest progress');
 
 let m03 = createOpeningState();
 m03 = advanceOpeningState(m03, { type: 'scan-device', index: 0 });
@@ -36,5 +55,9 @@ m03 = advanceOpeningState(m03, { type: 'scan-device', index: 0 });
 m03 = advanceOpeningState(m03, { type: 'scan-device', index: 1 });
 m03 = advanceOpeningState(m03, { type: 'talk-leila' });
 assert.equal(isOpeningMissionComplete(2, m03), true);
+m03 = advanceOpeningState(m03, { type: 'c01-played' });
+const resumedM03 = createOpeningState(JSON.parse(JSON.stringify(m03)));
+assert.equal(resumedM03.c01Played, true, 'Completed C01 remains marked after save serialization and resume');
+assert.equal(isOpeningMissionComplete(2, resumedM03), true, 'Resuming after C01 preserves M03 completion prerequisites');
 
-console.log('Opening mission state tests passed: M01–M03 prerequisites and transitions are enforced.');
+console.log('Opening mission state tests passed: M01–M03, legacy migration, archive preservation, and C01 resume.');

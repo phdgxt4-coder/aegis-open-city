@@ -8,7 +8,7 @@ import * as BGU from './vendor/addons/utils/BufferGeometryUtils.js';
 import * as SU from './vendor/addons/utils/SkeletonUtils.js';
 import { createAudio } from './audio.js';
 import { createCampaignUI } from './campaign-ui.js';
-import { advanceOpeningState, createOpeningState, FOLLOW_DISTANCE_METERS, isOpeningMissionComplete } from './opening-missions.js';
+import { advanceOpeningState, appendSaveArchive, createOpeningState, FOLLOW_DISTANCE_METERS, isOpeningMissionComplete, migrateLegacyMissionIndex } from './opening-missions.js';
 
 export function startOpen(ROOT, ASSET) {
   const L = []; const on = (t, tg, f, o) => { tg.addEventListener(t, f, o); L.push([t, tg, f, o]); };
@@ -735,7 +735,6 @@ export function startOpen(ROOT, ASSET) {
     const ringM = new THREE.Mesh(new THREE.RingGeometry(1.6, 1.9, 32), new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: .7, side: THREE.DoubleSide, depthWrite: false })); ringM.rotation.x = -Math.PI / 2; ringM.position.set(BANK.x, .06, BANK.z); scene.add(ringM); }
   let scanned = false;
   let openingState = createOpeningState();
-  let legacyProgressImported = false;
   const MISSIONS = [
     { id: 'M01', t: 'يوم عادي في نوفا', d: 'امشي مع نورا للساحة.', type: 'noraFollow' },
     { id: 'M02', t: 'وحدة 042', d: 'امسح صندوق الإشارة وساعد 042.', type: 'signalRepair' },
@@ -805,9 +804,9 @@ export function startOpen(ROOT, ASSET) {
     else if (m.type === 'kill') { const n = player.kills - mKills0; prog = Math.min(n, m.n) + '/' + m.n; done = n >= m.n; mTarget = null; }
     objTxt.innerHTML = '<b>' + m.t + '</b>: ' + m.d + ' <span style="opacity:.8">(' + prog + ')</span>';
     if (ax != null) { arrow.style.display = ''; const dx = ax - player.x, dz = az - player.z, f = [-Math.sin(yaw), -Math.cos(yaw)], r = [Math.cos(yaw), -Math.sin(yaw)]; arrow.style.transform = 'rotate(' + Math.atan2(dx * r[0] + dz * r[1], dx * f[0] + dz * f[1]) + 'rad)'; } else arrow.style.display = 'none';
-    interactTarget = (mIdx === 0 && openingState.followMeters >= 25 && Math.hypot(player.x - gateCollider.x, player.z - gateCollider.z) < 4) || (mIdx === 1 && openingState.signalScanned && !openingState.fuseCollected && Math.hypot(player.x - fuse.position.x, player.z - fuse.position.z) < 3) || (mIdx === 1 && openingState.fuseCollected && Math.hypot(player.x - OPENING_LOCATIONS.signal.x, player.z - OPENING_LOCATIONS.signal.z) < 4) || (mIdx === 2 && openingState.devicesScanned.every(Boolean) && Math.hypot(player.x - leila.root.position.x, player.z - leila.root.position.z) < 3.5);
+    interactTarget = (mIdx === 0 && openingState.followMeters >= 25 && Math.hypot(player.x - gateCollider.x, player.z - gateCollider.z) < 4) || (mIdx === 1 && openingState.signalScanned && !openingState.fuseCollected && !openingState.signalRestored && Math.hypot(player.x - fuse.position.x, player.z - fuse.position.z) < 3) || (mIdx === 1 && openingState.fuseCollected && Math.hypot(player.x - OPENING_LOCATIONS.signal.x, player.z - OPENING_LOCATIONS.signal.z) < 4) || (mIdx === 2 && openingState.devicesScanned.every(Boolean) && Math.hypot(player.x - leila.root.position.x, player.z - leila.root.position.z) < 3.5);
     interactBtn.style.display = interactTarget ? '' : 'none';
-    if (done && !player.dead && !dialogueOn) { audio.play('pickup'); if (mIdx === 0) { setMission(1); doSave(false); briefOpeningMission(1); } else if (mIdx === 1) { setMission(2); doSave(false); briefOpeningMission(2); } else if (mIdx === 2) { openingState = advanceOpeningState(openingState, { type: 'c01-played' }); startDialogue(C01_DIALOGUE, () => { setMission(3); doSave(false); banner('C01 — حدث حواري مبسط'); }); } else { banner(m.ok || ('تمت المهمة: ' + m.t)); setMission(mIdx + 1); doSave(false); puzzleSolved = false; } }
+    if (done && !player.dead && !dialogueOn) { audio.play('pickup'); if (mIdx === 0) { setMission(1); doSave(false); briefOpeningMission(1); } else if (mIdx === 1) { setMission(2); doSave(false); briefOpeningMission(2); } else if (mIdx === 2 && !openingState.c01Played) { startDialogue(C01_DIALOGUE, () => { openingState = advanceOpeningState(openingState, { type: 'c01-played' }); setMission(3); doSave(false); banner('C01 — حدث حواري مبسط'); }); } else if (mIdx === 2) { setMission(3); doSave(false); } else { banner(m.ok || ('تمت المهمة: ' + m.t)); setMission(mIdx + 1); doSave(false); puzzleSolved = false; } }
   };
   const helpB = document.createElement('button'); helpB.textContent = '؟'; helpB.style.cssText = 'position:absolute;left:12px;bottom:14px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(190,220,255,.5);background:rgba(20,30,50,.5);color:#dfeaff;font-size:18px;font-weight:700'; on('click', helpB, () => { hint.style.opacity = hint.style.opacity === '1' ? 0 : 1; }); ui.appendChild(helpB);
   const menuB = document.createElement('button'); menuB.textContent = 'القائمة'; menuB.style.cssText = 'position:absolute;left:12px;top:62px;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid rgba(190,220,255,.5);background:rgba(20,30,50,.7);color:#dfeaff;font-size:12px;font-weight:700'; on('click', menuB, () => campaignMenu && campaignMenu.openHome()); ui.appendChild(menuB);
@@ -815,9 +814,29 @@ export function startOpen(ROOT, ASSET) {
   const setB = document.createElement('button'), asB = document.createElement('button'); setB.style.cssText = bst + ';bottom:100px'; asB.style.cssText = bst + ';bottom:62px';
   const updSet = () => { setB.textContent = 'الصعوبة: ' + DIFF().n; asB.textContent = 'مساعدة: ' + (assist ? 'شغّالة' : 'مقفولة'); try { localStorage.setItem('aegis_open_diff', JSON.stringify({ d: dIdx, a: assist })); } catch (_) {} };
   on('click', setB, () => { dIdx = (dIdx + 1) % 3; updSet(); }); on('click', asB, () => { assist = !assist; updSet(); }); updSet(); ui.appendChild(setB); ui.appendChild(asB);
-  const SAVE = 'aegis_open_v2'; let saveT = 20;
-  const doSave = (msg) => { try { localStorage.setItem(SAVE, JSON.stringify({ v: 2, mIdx, openingState, cells: player.cells, kills: player.kills, got: pickups.filter(k => k.type === 'cell').map(k => k.on ? 0 : 1), x: Math.round(player.x), z: Math.round(player.z) })); if (msg) banner('تم الحفظ'); } catch (_) { if (msg) banner('تعذّر الحفظ على الجهاز'); } };
-  let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE) || 'null'); const okN = v => typeof v === 'number' && isFinite(v); if (saved && !(okN(saved.mIdx) && saved.mIdx >= 0 && saved.mIdx < 50 && okN(saved.cells) && saved.cells >= 0 && okN(saved.kills) && saved.kills >= 0 && okN(saved.x) && okN(saved.z) && Math.abs(saved.x) < 2000 && Math.abs(saved.z) < 2000 && (saved.got == null || Array.isArray(saved.got)))) { saved = null; localStorage.removeItem(SAVE); } } catch (_) { saved = null; try { localStorage.removeItem(SAVE); } catch (__) {} }
+  const SAVE = 'aegis_open_v2', SAVE_ARCHIVE = 'aegis_open_v2_archive'; let saveT = 20;
+  const archiveRawSave = rawSave => {
+    if (!rawSave) return true;
+    try {
+      let archive = [];
+      try { archive = JSON.parse(localStorage.getItem(SAVE_ARCHIVE) || '[]'); } catch (_) {}
+      localStorage.setItem(SAVE_ARCHIVE, JSON.stringify(appendSaveArchive(archive, rawSave)));
+      return true;
+    } catch (_) { return false; }
+  };
+  const preserveCurrentSave = () => { try { return archiveRawSave(localStorage.getItem(SAVE)); } catch (_) { return false; } };
+  const doSave = (msg) => { if (saveArchiveFailed) { if (msg) banner('تعذّر حفظ نسخة الحفظ القديمة؛ أوقفنا الكتابة عليها'); return false; } try { localStorage.setItem(SAVE, JSON.stringify({ v: 2, mIdx, openingState, cells: player.cells, kills: player.kills, got: pickups.filter(k => k.type === 'cell').map(k => k.on ? 0 : 1), x: Math.round(player.x), z: Math.round(player.z) })); if (msg) banner('تم الحفظ'); return true; } catch (_) { if (msg) banner('تعذّر الحفظ على الجهاز'); return false; } };
+  let saved = null, saveArchiveFailed = false, rawSaveAtLoad = null;
+  try {
+    rawSaveAtLoad = localStorage.getItem(SAVE);
+    saved = JSON.parse(rawSaveAtLoad || 'null');
+    const okN = v => typeof v === 'number' && isFinite(v);
+    if (saved && !(okN(saved.mIdx) && saved.mIdx >= 0 && saved.mIdx < 50 && okN(saved.cells) && saved.cells >= 0 && okN(saved.kills) && saved.kills >= 0 && okN(saved.x) && okN(saved.z) && Math.abs(saved.x) < 2000 && Math.abs(saved.z) < 2000 && (saved.got == null || Array.isArray(saved.got)))) {
+      saveArchiveFailed = !archiveRawSave(rawSaveAtLoad); saved = null;
+    }
+  } catch (_) {
+    saveArchiveFailed = !archiveRawSave(rawSaveAtLoad); saved = null;
+  }
   const playIntro = () => { // short opening: black screen, two lines, fade out (fresh game only)
     const op = document.createElement('div'); op.style.cssText = 'position:absolute;inset:0;background:#02040a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:60;transition:opacity 2.2s ease-in;opacity:1;pointer-events:none;text-align:center;padding:0 12%';
     const l1 = document.createElement('div'); l1.style.cssText = 'font-size:20px;font-weight:700;color:#cfe6ff;opacity:0;transition:opacity 1.2s'; l1.textContent = 'أنا فين؟ ومين أنا؟';
@@ -827,7 +846,7 @@ export function startOpen(ROOT, ASSET) {
   };
   const okSave = saved && typeof saved === 'object' && (saved.v === 1 || saved.v === 2) && Number.isFinite(saved.mIdx);
   if (okSave && saved.openingState) openingState = createOpeningState(saved.openingState);
-  if (okSave && !saved.openingState) { legacyProgressImported = true; saved.mIdx = Math.min(MISSIONS.length, Math.max(3, Math.floor(saved.mIdx) + 3)); }
+  if (okSave && !saved.openingState) saved.mIdx = migrateLegacyMissionIndex(saved.mIdx, MISSIONS.length);
   setMission(okSave ? Math.max(0, Math.min(Math.floor(saved.mIdx), MISSIONS.length)) : 0);
   if (okSave) { player.cells = Number.isFinite(saved.cells) ? Math.max(0, Math.min(99, saved.cells | 0)) : 0; player.kills = Number.isFinite(saved.kills) ? Math.max(0, Math.min(9999, saved.kills | 0)) : 0;
     if (Number.isFinite(saved.x) && Number.isFinite(saved.z) && Math.abs(saved.x) < HALF - 2 && Math.abs(saved.z) < HALF - 2 && !colliders.some(c => saved.x > c.x0 - .6 && saved.x < c.x1 + .6 && saved.z > c.z0 - .6 && saved.z < c.z1 + .6)) { player.x = saved.x; player.z = saved.z; }
@@ -1102,12 +1121,13 @@ export function startOpen(ROOT, ASSET) {
     },
     onClose: () => { menuPaused = false; audio.setPaused(false); },
     onNewGame: () => {
-      try { localStorage.removeItem(SAVE); } catch (_) {}
+      if (!preserveCurrentSave()) { banner('تعذّر حفظ نسخة احتياطية؛ لم يبدأ ملف جديد'); return false; }
+      saveArchiveFailed = false;
       saved = null; gotApplied = false;
       player.x = startX; player.z = startZ; player.vx = player.vz = 0; player.face = 0; player.kills = 0; player.cells = 0; player.hp = player.maxHp; player.dead = false; player.ammo = weapon.mag; player.reload = 0; tgt = null;
       puzzleOn = false; puzzleSolved = false; pz.style.display = 'none'; for (const enemy of enemies) { spawnAt(enemy); enemy.c.o.visible = false; if (enemy.ind) enemy.ind.visible = false; }
       for (const pickup of pickups) { pickup.on = true; pickup.g.visible = true; pickup.t = 0; }
-      deadEl.style.display = 'none'; openingState = createOpeningState(); setMission(0); campaignMenu.refresh({ hasSave: false }); cineStart();
+      deadEl.style.display = 'none'; openingState = createOpeningState(); setMission(0); doSave(false); campaignMenu.refresh({ hasSave: true }); cineStart();
     },
     onContinue: () => { if (mIdx < 3) briefOpeningMission(mIdx); },
     onSettings: applyMenuSettings,

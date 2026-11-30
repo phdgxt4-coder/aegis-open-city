@@ -1,6 +1,21 @@
 export const OPENING_MISSION_COUNT = 3;
 export const FOLLOW_DISTANCE_METERS = 25;
 
+export function migrateLegacyMissionIndex(index, missionCount) {
+  const legacyIndex = Number(index);
+  const count = Number(missionCount);
+  if (!Number.isInteger(legacyIndex) || legacyIndex < 0 || !Number.isInteger(count) || count < OPENING_MISSION_COUNT) return 0;
+  return Math.min(count, Math.max(OPENING_MISSION_COUNT, legacyIndex + OPENING_MISSION_COUNT));
+}
+
+export function appendSaveArchive(source, rawSave, maxEntries = 10) {
+  const entries = Array.isArray(source) ? source.slice() : [];
+  if (typeof rawSave !== 'string' || !rawSave) return entries;
+  const limit = Number.isInteger(maxEntries) && maxEntries > 0 ? maxEntries : 10;
+  entries.push(rawSave);
+  return entries.slice(-limit);
+}
+
 export function createOpeningState(source = {}) {
   const meters = Number(source.followMeters);
   const devices = Array.isArray(source.devicesScanned) ? source.devicesScanned : [];
