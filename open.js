@@ -8,6 +8,7 @@ import * as BGU from './vendor/addons/utils/BufferGeometryUtils.js';
 import * as SU from './vendor/addons/utils/SkeletonUtils.js';
 import { createAudio } from './audio.js';
 import { createCampaignUI } from './campaign-ui.js';
+import { advanceOpeningState, createOpeningState, FOLLOW_DISTANCE_METERS, isOpeningMissionComplete } from './opening-missions.js';
 
 export function startOpen(ROOT, ASSET) {
   const L = []; const on = (t, tg, f, o) => { tg.addEventListener(t, f, o); L.push([t, tg, f, o]); };
@@ -475,7 +476,7 @@ export function startOpen(ROOT, ASSET) {
   const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xaac4ff, transparent: true, opacity: .55, fog: false, depthWrite: false })); rain.frustumCulled = false; scene.add(rain);
   const updRain = (dt, cx, cz) => { for (let i = 0; i < RN; i++) { let y = rainX[i * 3 + 1] - dt * 22; if (y < 0) { y += 18; rainX[i * 3] = (Math.random() - .5) * 40; rainX[i * 3 + 2] = (Math.random() - .5) * 40; } rainX[i * 3 + 1] = y; const x = cx + rainX[i * 3], z = cz + rainX[i * 3 + 2]; rainPos.set([x, y, z, x - .06, y + 1.1, z], i * 6); } rainGeo.attributes.position.needsUpdate = true; };
   // ---------- input ----------
-  const inp = { x: 0, y: 0, run: false }; const keys = {};
+  const inp = { x: 0, y: 0, run: false }; const keys = {}; let interactTarget = null, doInteract = () => {};
   let moveT = null, lookT = null; const mv = { cx: 0, cy: 0 };
   const rect = () => ROOT.getBoundingClientRect();
   const loc = e => { const r = rect(); return ROOT.dataset.rot === '1' ? { x: e.clientY - r.top, y: r.right - e.clientX } : { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -495,7 +496,7 @@ export function startOpen(ROOT, ASSET) {
   });
   const up = e => { if (e.pointerId === moveT) { moveT = null; inp.x = inp.y = 0; stick.style.display = 'none'; } if (e.pointerId === lookT) lookT = null; };
   on('pointerup', ui, up); on('pointercancel', ui, up);
-  on('keydown', window, e => { keys[e.code] = 1; hint.style.opacity = 0; }); on('keyup', window, e => { keys[e.code] = 0; });
+  on('keydown', window, e => { if (e.code === 'KeyE' && interactTarget && !e.repeat) { e.preventDefault(); doInteract(); } else keys[e.code] = 1; hint.style.opacity = 0; }); on('keyup', window, e => { keys[e.code] = 0; });
   on('blur', window, () => { for (const k in keys) keys[k] = 0; inp.x = inp.y = 0; });
 
   // ---------- simulation ----------
@@ -642,8 +643,88 @@ export function startOpen(ROOT, ASSET) {
     { const tw = new THREE.Mesh(BGU.mergeGeometries(tg.map(q => q.toNonIndexed ? q : q)), tm); tw.castShadow = false; g.add(tw); }
     towerLight = new THREE.Mesh(new THREE.SphereGeometry(.7, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3020, fog: false })); towerLight.position.y = 53; g.add(towerLight);
     g.position.set(tx, 0, tz); scene.add(g); colliders.push({ x0: tx - 2, x1: tx + 2, z0: tz - 2, z1: tz + 2, h: 50 }); TOWER.x = tx - 6; TOWER.z = tz - 6; }
+  // ---------- story locations and playable opening set pieces ----------
+  const OPENING_LOCATIONS = {
+    home: { x: startX + 5.6, z: startZ },
+    gate: { x: startX + 5.6, z: startZ - 27 },
+    plaza: { x: 0, z: 0 },
+    signal: { x: 15, z: 10 },
+    transit: { x: streetC(2), z: streetC(3) },
+    helix: { x: streetC(2), z: streetC(1) },
+  };
+  const storyMat = (color, emissive = 0x000000, roughness = .7, metalness = .05) => new THREE.MeshStandardMaterial({ color, emissive, roughness, metalness });
+  const storyBox = (parent, w, h, d, x, y, z, material) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material); mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh; };
+  const makeStoryHuman = ({ child = false, clothes = 0x3b7187, hair = 0x171310 } = {}) => {
+    const root = new THREE.Group(), k = child ? .72 : 1, skin = storyMat(0xc89a78), cloth = storyMat(clothes), dark = storyMat(0x25242a), hairM = storyMat(hair);
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.2 * k, .42 * k, 3, 6), cloth); torso.position.y = .88 * k; torso.castShadow = true; root.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(.2 * k, 10, 8), skin); head.position.y = 1.42 * k; head.castShadow = true; root.add(head);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(.205 * k, 10, 6, 0, Math.PI * 2, 0, Math.PI * .58), hairM); cap.position.y = 1.48 * k; root.add(cap);
+    const legs = [], arms = [];
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Group(); leg.position.set(side * .09 * k, .59 * k, 0); const lm = new THREE.Mesh(new THREE.CapsuleGeometry(.075 * k, .35 * k, 2, 5), dark); lm.position.y = -.22 * k; lm.castShadow = true; leg.add(lm); root.add(leg); legs.push(leg);
+      const arm = new THREE.Group(); arm.position.set(side * .24 * k, 1.05 * k, 0); const am = new THREE.Mesh(new THREE.CapsuleGeometry(.06 * k, .28 * k, 2, 5), cloth); am.position.y = -.17 * k; am.castShadow = true; arm.add(am); root.add(arm); arms.push(arm);
+    }
+    const face = new THREE.Mesh(new THREE.BoxGeometry(.11 * k, .025 * k, .025 * k), storyMat(0x1b2028)); face.position.set(0, 1.4 * k, .185 * k); root.add(face);
+    return { root, tick(time, walking) { const swing = walking ? Math.sin(time * 8) * .38 : 0; legs[0].rotation.x = swing; legs[1].rotation.x = -swing; arms[0].rotation.x = -swing * .6; arms[1].rotation.x = swing * .6; } };
+  };
+
+  // NC_HOME_01 -> NC_PLAZA_01: the gate is a real, single-interaction obstacle in M01.
+  const gate = new THREE.Group(); gate.position.set(OPENING_LOCATIONS.gate.x, CURB, OPENING_LOCATIONS.gate.z); scene.add(gate);
+  const gateDark = storyMat(0x29343d, 0x101820, .38, .4), gateGlow = new THREE.MeshBasicMaterial({ color: 0x54d6d1 });
+  for (const side of [-1, 1]) { storyBox(gate, .32, 3.4, .32, side * 8.6, 1.7, 0, gateDark); storyBox(gate, .6, .28, .5, side * 8.6, 3.55, 0, gateGlow); }
+  const gateLeaf = new THREE.Group(); gateLeaf.position.set(-8.6, 0, 0); gate.add(gateLeaf);
+  storyBox(gateLeaf, 17.2, .18, .18, 8.6, 2.1, 0, gateDark);
+  storyBox(gateLeaf, 17.2, .18, .18, 8.6, .5, 0, gateDark);
+  for (let i = 0; i <= 12; i++) storyBox(gateLeaf, .12, 1.55, .12, .5 + i * 1.4, 1.3, 0, gateDark);
+  const gateCollider = { x0: OPENING_LOCATIONS.gate.x - 9.2, x1: OPENING_LOCATIONS.gate.x + 9.2, z0: OPENING_LOCATIONS.gate.z - .35, z1: OPENING_LOCATIONS.gate.z + .35, h: 3.5 };
+  colliders.push(gateCollider);
+  let gateCollisionActive = true;
+  const setGateOpen = open => {
+    openingState = advanceOpeningState(openingState, { type: open ? 'open-gate' : 'reset-gate' });
+    const isOpen = open && openingState.gateOpened;
+    gateLeaf.rotation.y = isOpen ? -Math.PI * .48 : 0;
+    if (isOpen && gateCollisionActive) { const i = colliders.indexOf(gateCollider); if (i >= 0) colliders.splice(i, 1); gateCollisionActive = false; }
+    if (!isOpen && !gateCollisionActive) { colliders.push(gateCollider); gateCollisionActive = true; }
+  };
+
+  // NC_SIGNAL_01: these props are custom procedural geometry, not third-party character assets.
+  const signalRoot = new THREE.Group(); signalRoot.position.set(OPENING_LOCATIONS.signal.x, CURB, OPENING_LOCATIONS.signal.z); scene.add(signalRoot);
+  const signalDark = storyMat(0x202a33, 0x050b12, .42, .35), signalLamp = new THREE.MeshBasicMaterial({ color: 0xff5b54 });
+  storyBox(signalRoot, .45, 1.7, .35, 0, .85, 0, signalDark);
+  storyBox(signalRoot, 1.15, .95, .34, 0, 2.15, 0, signalDark);
+  const signalRed = storyBox(signalRoot, .68, .12, .08, 0, 2.42, .2, signalLamp);
+  const signalGreen = storyBox(signalRoot, .68, .12, .08, 0, 2.16, .2, new THREE.MeshBasicMaterial({ color: 0x35e08a })); signalGreen.visible = false;
+  const signalRing = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.28, 32), new THREE.MeshBasicMaterial({ color: 0x4ad8ff, transparent: true, opacity: .7, side: THREE.DoubleSide, depthWrite: false })); signalRing.rotation.x = -Math.PI / 2; signalRing.position.set(OPENING_LOCATIONS.signal.x, .08, OPENING_LOCATIONS.signal.z); scene.add(signalRing);
+  const fuse = new THREE.Group();
+  const fuseM = new THREE.MeshStandardMaterial({ color: 0x46e0b0, emissive: 0x17674d, metalness: .35, roughness: .35 });
+  storyBox(fuse, .72, .18, .18, 0, 0, 0, fuseM); storyBox(fuse, .18, .48, .18, 0, 0, 0, fuseM); fuse.position.set(OPENING_LOCATIONS.signal.x + 3.1, .8, OPENING_LOCATIONS.signal.z + 1.8); scene.add(fuse); fuse.visible = false;
+
+  // NC_TRANSIT_01 -> HELIX_LOBBY_01. The lobby, consoles and people are lightweight in-game set pieces.
+  const helix = new THREE.Group(); helix.position.set(OPENING_LOCATIONS.helix.x, 0, OPENING_LOCATIONS.helix.z); scene.add(helix);
+  const helixFloor = storyMat(0x26323b, 0x0b1820, .55, .25), helixWall = storyMat(0x45525c, 0x0e202b, .46, .35), helixLight = new THREE.MeshBasicMaterial({ color: 0x40cce0 });
+  storyBox(helix, 18, .22, 14, 0, .11, 0, helixFloor);
+  storyBox(helix, 18, 4.2, .45, 0, 2.1, -6.8, helixWall);
+  storyBox(helix, 6.8, 3.4, .18, 0, 3.8, -6.52, helixLight);
+  storyBox(helix, 8.2, .24, .22, 0, 5.65, -6.45, helixLight);
+  const helixCanvas = document.createElement('canvas'); helixCanvas.width = 512; helixCanvas.height = 128;
+  { const g = helixCanvas.getContext('2d'); g.fillStyle = '#08141b'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#41d2e2'; g.lineWidth = 6; g.strokeRect(5, 5, 502, 118); g.fillStyle = '#d9f6ff'; g.font = 'bold 52px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('HELIX CORE', 256, 64); }
+  const helixSign = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(helixCanvas), side: THREE.DoubleSide })); helixSign.position.set(0, 6.7, -6.35); helix.add(helixSign);
+  const devices = [-3, 3].map((x, i) => {
+    const pedestal = new THREE.Group(); pedestal.position.set(x, CURB, 2); scene.add(pedestal);
+    storyBox(pedestal, 1.3, .95, .8, 0, .48, 0, signalDark);
+    const screen = storyBox(pedestal, .95, .62, .07, 0, 1.12, .42, new THREE.MeshBasicMaterial({ color: i ? 0x8a6cff : 0x35d7d0 }));
+    const marker = new THREE.Mesh(new THREE.RingGeometry(.75, .95, 28), new THREE.MeshBasicMaterial({ color: i ? 0x8a6cff : 0x35d7d0, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false })); marker.rotation.x = -Math.PI / 2; marker.position.set(x, .1, 2); scene.add(marker);
+    return { x: OPENING_LOCATIONS.helix.x + x, z: OPENING_LOCATIONS.helix.z + 2, root: pedestal, screen, marker };
+  });
+  const helixRoutePoints = [OPENING_LOCATIONS.signal, OPENING_LOCATIONS.transit, OPENING_LOCATIONS.helix].map(p => new THREE.Vector3(p.x, .32, p.z));
+  const helixRoute = new THREE.Line(new THREE.BufferGeometry().setFromPoints(helixRoutePoints), new THREE.LineBasicMaterial({ color: 0x4ad8ff, transparent: true, opacity: .68, depthWrite: false })); helixRoute.visible = false; scene.add(helixRoute);
+
+  const nora = makeStoryHuman({ child: true, clothes: 0x9b644f, hair: 0x201812 }); scene.add(nora.root);
+  const leila = makeStoryHuman({ child: false, clothes: 0x247e85, hair: 0x1c1715 }); scene.add(leila.root); leila.root.position.set(OPENING_LOCATIONS.helix.x, CURB, OPENING_LOCATIONS.helix.z + 4.9); leila.root.rotation.y = Math.PI;
+  const unit042 = mkRobot(.58, 0); unit042.eyeM.color.setHex(0x3ad6ee); scene.add(unit042.o);
+  const platform042 = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.4, .28, 20), storyMat(0x66717b, 0x10202a, .38, .4)); platform042.position.set(OPENING_LOCATIONS.helix.x, CURB + .14, OPENING_LOCATIONS.helix.z - 1.8); scene.add(platform042);
+
   // ---------- missions ----------
-  // Titan Robotics Facility + Unit-042 (rough stand-in: a sign, cones and one standing robot)
   const BANK = { x: streetC(3), z: streetC(1) }; 
   { const g = new THREE.Group(); const sc = document.createElement('canvas'); sc.width = 512; sc.height = 128; const x = sc.getContext('2d'); x.fillStyle = '#10161e'; x.fillRect(0, 0, 512, 128); x.strokeStyle = '#ffb020'; x.lineWidth = 6; x.strokeRect(4, 4, 504, 120); x.fillStyle = '#ffb020'; x.font = 'bold 54px sans-serif'; x.textAlign = 'center'; x.fillText('QUANTUM BANK', 256, 62); x.font = '28px sans-serif'; x.fillStyle = '#9fb4c8'; x.fillText('FINANCIAL DISTRICT', 256, 104);
     const board = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), side: THREE.DoubleSide })); board.position.set(0, 6, 0); g.add(board);
@@ -653,13 +734,18 @@ export function startOpen(ROOT, ASSET) {
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, c = new THREE.Mesh(new THREE.ConeGeometry(.28, .7, 8), cm); c.position.set(BANK.x + Math.cos(a) * 3.2, .35, BANK.z + Math.sin(a) * 3.2); scene.add(c); }
     const ringM = new THREE.Mesh(new THREE.RingGeometry(1.6, 1.9, 32), new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: .7, side: THREE.DoubleSide, depthWrite: false })); ringM.rotation.x = -Math.PI / 2; ringM.position.set(BANK.x, .06, BANK.z); scene.add(ringM); }
   let scanned = false;
+  let openingState = createOpeningState();
+  let legacyProgressImported = false;
   const MISSIONS = [
-    { t: 'Lost Signal', d: 'الإشارة اتقطعت. اوصل لبرج الاتصالات القريب', type: 'reach', get x() { return TOWER.x; }, get z() { return TOWER.z; }, r: 7 },
-    { t: 'قطع إلكترونية', d: 'اجمع 3 بطاريات وقطع إلكترونية (الدايرة الزرقا على الخريطة)', type: 'collect', n: 3, ok: 'لقيت Pulse Pistol. التصويب تلقائي' },
-    { t: 'Security Drone', d: 'طيارة أمن ظهرت. اقضِ على 2 منها، أو قرّب منها (أقل من 24م) واضغط مسح عشان تعطّلها', type: 'kill', n: 2, drones: true },
-    { t: 'شغّل الإرسال', d: 'ارجع لبرج الاتصالات وصلّح الدايرة عشان ترجع الإشارة', type: 'hack', get x() { return TOWER.x; }, get z() { return TOWER.z; }, r: 6 },
-    { t: 'آلات AEGIS', d: 'الإشارة رجعت وآلات AEGIS اتحركت. اقضِ على 6 منها', type: 'kill', n: 6 },
-    { t: 'Financial District', d: 'كمّل للحي المالي عند Quantum Bank', type: 'reach', get x() { return BANK.x; }, get z() { return BANK.z; }, r: 9, ok: 'وصلت الحي المالي' },
+    { id: 'M01', t: 'يوم عادي في نوفا', d: 'امشي مع نورا للساحة.', type: 'noraFollow' },
+    { id: 'M02', t: 'وحدة 042', d: 'امسح صندوق الإشارة وساعد 042.', type: 'signalRepair' },
+    { id: 'M03', t: 'زيارة هيلكس', d: 'وصل ليلى في Helix Core.', type: 'helixVisit' },
+    { id: 'M04', t: 'Lost Signal', d: 'اوصل لبرج الاتصالات.', type: 'reach', get x() { return TOWER.x; }, get z() { return TOWER.z; }, r: 7 },
+    { id: 'M05', t: 'قطع ناقصة', d: 'اجمع 3 بطاريات وقطع إلكترونية.', type: 'collect', n: 3, ok: 'لقيت Pulse Pistol. التصويب تلقائي' },
+    { id: 'M06', t: 'Security Drone', d: 'عطّل أو اهزم مسيّرتين.', type: 'kill', n: 2, drones: true },
+    { id: 'M07', t: 'شغّل الإرسال', d: 'وصل الدائرة من الشمال لليمين.', type: 'hack', get x() { return TOWER.x; }, get z() { return TOWER.z; }, r: 6 },
+    { id: 'M08', t: 'آلات AEGIS', d: 'اهزم 6 وحدات AEGIS.', type: 'kill', n: 6 },
+    { id: 'M09', t: 'Financial District', d: 'وصل Quantum Bank وخد السجل الاحتياطي.', type: 'reach', get x() { return BANK.x; }, get z() { return BANK.z; }, r: 9, ok: 'وصلت الحي المالي' },
   ];
   // circuit puzzle: rotate tiles to connect the signal from the left to the right
   let puzzleOn = false, puzzleSolved = false;
@@ -680,17 +766,48 @@ export function startOpen(ROOT, ASSET) {
   const objTxt = document.createElement('div'); objEl.appendChild(objTxt);
   const banEl = document.createElement('div'); banEl.style.cssText = 'position:absolute;top:28%;left:0;right:0;text-align:center;font-size:20px;font-weight:700;text-shadow:0 2px 8px #000;pointer-events:none;opacity:0;transition:opacity .4s'; ui.appendChild(banEl);
   let banT = 0; const banner = t => { banEl.textContent = t; banEl.style.opacity = 1; banT = 2.6; };
+  const dialogueEl = document.createElement('div'); dialogueEl.style.cssText = 'position:absolute;left:8%;right:8%;bottom:calc(15px + env(safe-area-inset-bottom,0px));z-index:45;min-height:72px;box-sizing:border-box;padding:12px 16px;border:1px solid rgba(102,210,225,.55);border-radius:12px;background:rgba(4,10,17,.9);box-shadow:0 8px 30px #0009;text-align:center;direction:rtl;pointer-events:none;display:none';
+  const dialogueSpeaker = document.createElement('b'); dialogueSpeaker.style.cssText = 'display:block;color:#62d6d0;font-size:13px;margin-bottom:4px';
+  const dialogueText = document.createElement('div'); dialogueText.style.cssText = 'font-size:16px;font-weight:650;line-height:1.6;color:#f2f7ff'; dialogueEl.append(dialogueSpeaker, dialogueText); ui.appendChild(dialogueEl);
+  let dialogueOn = false, dialogueLines = [], dialogueIndex = 0, dialogueTimer = 0, dialogueDone = null;
+  const startDialogue = (lines, done = null) => { if (!Array.isArray(lines) || !lines.length) { done && done(); return; } dialogueLines = lines; dialogueIndex = 0; dialogueTimer = 2.8; dialogueDone = done; dialogueOn = true; dialogueEl.style.display = ''; const line = dialogueLines[0]; dialogueSpeaker.textContent = line.speaker || ''; dialogueText.textContent = line.text || ''; };
+  const tickDialogue = dt => { if (!dialogueOn) return; dialogueTimer -= dt; if (dialogueTimer > 0) return; dialogueIndex++; if (dialogueIndex >= dialogueLines.length) { dialogueOn = false; dialogueEl.style.display = 'none'; const done = dialogueDone; dialogueLines = []; dialogueDone = null; if (done) done(); return; } const line = dialogueLines[dialogueIndex]; dialogueSpeaker.textContent = line.speaker || ''; dialogueText.textContent = line.text || ''; dialogueTimer = 2.8; };
+  const OPENING_DIALOGUE = [
+    [ { speaker: 'نورا', text: 'بابا، لو اتأخرنا الترام هيمشي؟' }, { speaker: 'إيثان', text: 'هنلحقه. امشي جنبي.' }, { speaker: 'نورا', text: '042 جاي معانا؟' }, { speaker: 'إيثان', text: 'هو اللي هيصلح الإشارة.' } ],
+    [ { speaker: 'نورا', text: 'هو فاهم أنا برسم إيه؟' }, { speaker: 'إيثان', text: 'بيحفظ اللي قدامه. ده مش معناه إنه فاهم.' }, { speaker: '042', text: '[042: تم حفظ الصورة]' }, { speaker: 'نورا', text: 'طب ليه حفظها؟' }, { speaker: 'إيثان', text: 'مش عارف.' } ],
+    [ { speaker: 'ليلى', text: 'محتاجة عين مهندس، مش تصريح مدير.' }, { speaker: 'إيثان', text: 'وريني الجهاز.' }, { speaker: 'ليلى', text: 'الإشارة بترد على AEGIS.' } ],
+  ];
+  const C01_DIALOGUE = [
+    { speaker: 'ليلى', text: 'إيثان، تعالى شوف الإشارة دي.' }, { speaker: 'إيثان', text: 'تشويش؟' },
+    { speaker: 'ليلى', text: 'لا. النمط بيرد على شبكة AEGIS.' }, { speaker: 'إيثان', text: 'اقطعيه.' },
+    { speaker: 'ليلى', text: 'بحاول. هو سبقني.' }, { speaker: 'ڤوس', text: 'محدش يفصل أي حاجة. اقفلوا الغرفة.' },
+    { speaker: 'إيثان', text: 'إنت سامع نفسك؟' }, { speaker: 'ڤوس', text: 'أنا سامع أول اتصال في تاريخنا.' },
+    { speaker: '042', text: '173 DAYS' },
+  ];
+  const briefOpeningMission = index => {
+    if (index < 0 || index >= OPENING_DIALOGUE.length || openingState.briefingsShown[index]) return false;
+    openingState = advanceOpeningState(openingState, { type: 'briefing', index });
+    doSave(false); startDialogue(OPENING_DIALOGUE[index]); return true;
+  };
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 60, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd02a, transparent: true, opacity: .28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); beam.visible = false; scene.add(beam);
-  const setMission = i => { mIdx = i; mKills0 = player.kills; const m = MISSIONS[i]; if (!m) { mDone = true; mTarget = null; beam.visible = false; objTxt.textContent = 'خلصت كل المهمات المتاحة. باقي المراحل قريب'; arrow.style.display = 'none'; return; } mTarget = (m.type === 'reach' || m.type === 'hack') ? { x: m.x, z: m.z } : null; if (mTarget) { beam.position.set(m.x, 30, m.z); beam.visible = true; } else beam.visible = false; };
+  const setMission = i => { mIdx = i; mKills0 = player.kills; const m = MISSIONS[i]; const opening = i < 3; nora.root.visible = i === 0; leila.root.visible = i === 2; unit042.o.visible = opening; helixRoute.visible = i === 2; signalRoot.visible = i === 1; for (const d of devices) d.marker.visible = i === 2; fuse.visible = i === 1 && openingState.signalScanned && !openingState.fuseCollected; nora.root.position.set(OPENING_LOCATIONS.home.x, CURB, OPENING_LOCATIONS.home.z - 3); unit042.o.position.set(i === 2 ? OPENING_LOCATIONS.helix.x : OPENING_LOCATIONS.signal.x + 1.5, CURB + .35, i === 2 ? OPENING_LOCATIONS.helix.z - 1.8 : OPENING_LOCATIONS.signal.z + 1.4); const blockGate = i === 0 && !openingState.gateOpened; const gi = colliders.indexOf(gateCollider); if (blockGate && gi < 0) colliders.push(gateCollider); if (!blockGate && gi >= 0) colliders.splice(gi, 1); gateLeaf.rotation.y = openingState.gateOpened ? -Math.PI * .48 : 0; if (!m) { mDone = true; mTarget = null; beam.visible = false; objTxt.textContent = 'خلصت كل المهمات المتاحة. باقي المراحل قريب'; arrow.style.display = 'none'; return; } mDone = false; mTarget = (m.type === 'reach' || m.type === 'hack') ? { x: m.x, z: m.z } : null; if (mTarget) { beam.position.set(m.x, 30, m.z); beam.visible = true; } else beam.visible = false; };
+  const interactBtn = document.createElement('button'); interactBtn.textContent = 'تفاعل'; interactBtn.style.cssText = 'position:absolute;right:18px;bottom:148px;min-width:76px;height:48px;border-radius:12px;border:2px solid #ffd02a;background:rgba(40,30,0,.78);color:#ffe9a0;font-size:15px;font-weight:700;display:none;touch-action:manipulation'; ui.appendChild(interactBtn);
+  doInteract = () => { if (!interactTarget || dialogueOn || player.dead) return; if (mIdx === 0) { openingState = advanceOpeningState(openingState, { type: 'open-gate' }); setMission(0); banner('انفتحت البوابة — اتبع نورا للساحة'); doSave(false); } else if (mIdx === 1 && openingState.signalScanned && !openingState.fuseCollected) { openingState = advanceOpeningState(openingState, { type: 'pick-fuse' }); fuse.visible = false; banner('التقطت المصهر. ارجع لصندوق الإشارة'); doSave(false); } else if (mIdx === 1 && openingState.fuseCollected) { openingState = advanceOpeningState(openingState, { type: 'install-fuse' }); signalRed.visible = false; signalGreen.visible = true; banner('تم إصلاح الإشارة'); doSave(false); } else if (mIdx === 2 && openingState.devicesScanned.every(Boolean)) { openingState = advanceOpeningState(openingState, { type: 'talk-leila' }); banner('ليلى: الإشارة بترد على AEGIS.'); doSave(false); } };
+  on('click', interactBtn, () => doInteract());
   const updMission = () => {
-    objEl.style.visibility = puzzleOn ? 'hidden' : ''; { const wh = hostile, wd = drones; armed = mIdx >= 2; drones = mIdx >= 2; hostile = mIdx >= 4; for (const e of enemies) if ((hostile && !wh && e.kind !== 'drone') || (drones && !wd && e.kind === 'drone')) spawnAt(e); } const m = MISSIONS[mIdx]; if (!m) return; let prog = '', done = false, ax = null, az = null;
-    if (m.type === 'hack') { const d = Math.hypot(m.x - player.x, m.z - player.z); prog = Math.round(d) + 'م'; ax = m.x; az = m.z; hackBtn.style.display = d < m.r && !puzzleOn ? '' : 'none'; done = puzzleSolved; }
+    objEl.style.visibility = puzzleOn ? 'hidden' : ''; { const wh = hostile, wd = drones; armed = mIdx >= 5; drones = mIdx >= 5; hostile = mIdx >= 7; for (const e of enemies) if ((hostile && !wh && e.kind !== 'drone') || (drones && !wd && e.kind === 'drone')) spawnAt(e); } const m = MISSIONS[mIdx]; if (!m) return; let prog = '', done = false, ax = null, az = null;
+    if (m.type === 'noraFollow') { prog = Math.floor(openingState.followMeters) + '/25م'; ax = gateCollider.x; az = gateCollider.z; done = openingState.gateOpened && Math.hypot(player.x - OPENING_LOCATIONS.plaza.x, player.z - OPENING_LOCATIONS.plaza.z) < 8; }
+    else if (m.type === 'signalRepair') { prog = openingState.signalScanned ? openingState.fuseCollected ? 'المصهر معك' : openingState.signalRestored ? 'تم الإصلاح' : 'التقط المصهر' : 'امسح الصندوق'; ax = OPENING_LOCATIONS.signal.x; az = OPENING_LOCATIONS.signal.z; done = openingState.signalRestored && openingState.drawingSaved; }
+    else if (m.type === 'helixVisit') { prog = (openingState.transitReached ? 'وصلت للمسار' : 'اتبع المسار') + ' · ' + openingState.devicesScanned.filter(Boolean).length + '/2'; ax = openingState.transitReached ? OPENING_LOCATIONS.helix.x : OPENING_LOCATIONS.transit.x; az = openingState.transitReached ? OPENING_LOCATIONS.helix.z : OPENING_LOCATIONS.transit.z; done = isOpeningMissionComplete(2, openingState); }
+    else if (m.type === 'hack') { const d = Math.hypot(m.x - player.x, m.z - player.z); prog = Math.round(d) + 'م'; ax = m.x; az = m.z; hackBtn.style.display = d < m.r && !puzzleOn ? '' : 'none'; done = puzzleSolved; }
     else if (m.type === 'reach') { const d = Math.hypot(m.x - player.x, m.z - player.z); prog = Math.round(d) + 'م'; done = d < m.r; ax = m.x; az = m.z; }
     else if (m.type === 'collect') { prog = Math.min(player.cells, m.n) + '/' + m.n; done = player.cells >= m.n; let bd = 1e9; for (const k of pickups) if (k.on && k.type === 'cell') { const d = Math.hypot(k.x - player.x, k.z - player.z); if (d < bd) { bd = d; ax = k.x; az = k.z; } } mTarget = ax != null ? { x: ax, z: az } : null; }
     else if (m.type === 'kill') { const n = player.kills - mKills0; prog = Math.min(n, m.n) + '/' + m.n; done = n >= m.n; mTarget = null; }
     objTxt.innerHTML = '<b>' + m.t + '</b>: ' + m.d + ' <span style="opacity:.8">(' + prog + ')</span>';
     if (ax != null) { arrow.style.display = ''; const dx = ax - player.x, dz = az - player.z, f = [-Math.sin(yaw), -Math.cos(yaw)], r = [Math.cos(yaw), -Math.sin(yaw)]; arrow.style.transform = 'rotate(' + Math.atan2(dx * r[0] + dz * r[1], dx * f[0] + dz * f[1]) + 'rad)'; } else arrow.style.display = 'none';
-    if (done && !player.dead) { audio.play('pickup'); banner(m.ok || ('تمت المهمة: ' + m.t)); setMission(mIdx + 1); doSave(false); puzzleSolved = false; if (MISSIONS[mIdx]) setTimeout(() => banner('مهمة جديدة: ' + MISSIONS[mIdx].t), 1800); else setTimeout(() => banner('خلصت المهمات. باقي المراحل قريب'), 1800); }
+    interactTarget = (mIdx === 0 && openingState.followMeters >= 25 && Math.hypot(player.x - gateCollider.x, player.z - gateCollider.z) < 4) || (mIdx === 1 && openingState.signalScanned && !openingState.fuseCollected && Math.hypot(player.x - fuse.position.x, player.z - fuse.position.z) < 3) || (mIdx === 1 && openingState.fuseCollected && Math.hypot(player.x - OPENING_LOCATIONS.signal.x, player.z - OPENING_LOCATIONS.signal.z) < 4) || (mIdx === 2 && openingState.devicesScanned.every(Boolean) && Math.hypot(player.x - leila.root.position.x, player.z - leila.root.position.z) < 3.5);
+    interactBtn.style.display = interactTarget ? '' : 'none';
+    if (done && !player.dead && !dialogueOn) { audio.play('pickup'); if (mIdx === 0) { setMission(1); doSave(false); briefOpeningMission(1); } else if (mIdx === 1) { setMission(2); doSave(false); briefOpeningMission(2); } else if (mIdx === 2) { openingState = advanceOpeningState(openingState, { type: 'c01-played' }); startDialogue(C01_DIALOGUE, () => { setMission(3); doSave(false); banner('C01 — حدث حواري مبسط'); }); } else { banner(m.ok || ('تمت المهمة: ' + m.t)); setMission(mIdx + 1); doSave(false); puzzleSolved = false; } }
   };
   const helpB = document.createElement('button'); helpB.textContent = '؟'; helpB.style.cssText = 'position:absolute;left:12px;bottom:14px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(190,220,255,.5);background:rgba(20,30,50,.5);color:#dfeaff;font-size:18px;font-weight:700'; on('click', helpB, () => { hint.style.opacity = hint.style.opacity === '1' ? 0 : 1; }); ui.appendChild(helpB);
   const menuB = document.createElement('button'); menuB.textContent = 'القائمة'; menuB.style.cssText = 'position:absolute;left:12px;top:62px;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid rgba(190,220,255,.5);background:rgba(20,30,50,.7);color:#dfeaff;font-size:12px;font-weight:700'; on('click', menuB, () => campaignMenu && campaignMenu.openHome()); ui.appendChild(menuB);
@@ -699,7 +816,7 @@ export function startOpen(ROOT, ASSET) {
   const updSet = () => { setB.textContent = 'الصعوبة: ' + DIFF().n; asB.textContent = 'مساعدة: ' + (assist ? 'شغّالة' : 'مقفولة'); try { localStorage.setItem('aegis_open_diff', JSON.stringify({ d: dIdx, a: assist })); } catch (_) {} };
   on('click', setB, () => { dIdx = (dIdx + 1) % 3; updSet(); }); on('click', asB, () => { assist = !assist; updSet(); }); updSet(); ui.appendChild(setB); ui.appendChild(asB);
   const SAVE = 'aegis_open_v2'; let saveT = 20;
-  const doSave = (msg) => { try { localStorage.setItem(SAVE, JSON.stringify({ v: 1, mIdx, cells: player.cells, kills: player.kills, got: pickups.filter(k => k.type === 'cell').map(k => k.on ? 0 : 1), x: Math.round(player.x), z: Math.round(player.z) })); if (msg) banner('تم الحفظ'); } catch (_) { if (msg) banner('تعذّر الحفظ على الجهاز'); } };
+  const doSave = (msg) => { try { localStorage.setItem(SAVE, JSON.stringify({ v: 2, mIdx, openingState, cells: player.cells, kills: player.kills, got: pickups.filter(k => k.type === 'cell').map(k => k.on ? 0 : 1), x: Math.round(player.x), z: Math.round(player.z) })); if (msg) banner('تم الحفظ'); } catch (_) { if (msg) banner('تعذّر الحفظ على الجهاز'); } };
   let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE) || 'null'); const okN = v => typeof v === 'number' && isFinite(v); if (saved && !(okN(saved.mIdx) && saved.mIdx >= 0 && saved.mIdx < 50 && okN(saved.cells) && saved.cells >= 0 && okN(saved.kills) && saved.kills >= 0 && okN(saved.x) && okN(saved.z) && Math.abs(saved.x) < 2000 && Math.abs(saved.z) < 2000 && (saved.got == null || Array.isArray(saved.got)))) { saved = null; localStorage.removeItem(SAVE); } } catch (_) { saved = null; try { localStorage.removeItem(SAVE); } catch (__) {} }
   const playIntro = () => { // short opening: black screen, two lines, fade out (fresh game only)
     const op = document.createElement('div'); op.style.cssText = 'position:absolute;inset:0;background:#02040a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:60;transition:opacity 2.2s ease-in;opacity:1;pointer-events:none;text-align:center;padding:0 12%';
@@ -708,7 +825,9 @@ export function startOpen(ROOT, ASSET) {
     op.className = 'ck'; op.append(l1, l2); ui.appendChild(op);
     setTimeout(() => { l1.style.opacity = 1; }, 300); setTimeout(() => { l2.style.opacity = 1; }, 1900); setTimeout(() => { op.style.opacity = 0; }, 4200); setTimeout(() => { op.remove(); }, 6600);
   };
-  const okSave = saved && typeof saved === 'object' && saved.v === 1 && Number.isFinite(saved.mIdx);
+  const okSave = saved && typeof saved === 'object' && (saved.v === 1 || saved.v === 2) && Number.isFinite(saved.mIdx);
+  if (okSave && saved.openingState) openingState = createOpeningState(saved.openingState);
+  if (okSave && !saved.openingState) { legacyProgressImported = true; saved.mIdx = Math.min(MISSIONS.length, Math.max(3, Math.floor(saved.mIdx) + 3)); }
   setMission(okSave ? Math.max(0, Math.min(Math.floor(saved.mIdx), MISSIONS.length)) : 0);
   if (okSave) { player.cells = Number.isFinite(saved.cells) ? Math.max(0, Math.min(99, saved.cells | 0)) : 0; player.kills = Number.isFinite(saved.kills) ? Math.max(0, Math.min(9999, saved.kills | 0)) : 0;
     if (Number.isFinite(saved.x) && Number.isFinite(saved.z) && Math.abs(saved.x) < HALF - 2 && Math.abs(saved.z) < HALF - 2 && !colliders.some(c => saved.x > c.x0 - .6 && saved.x < c.x1 + .6 && saved.z > c.z0 - .6 && saved.z < c.z1 + .6)) { player.x = saved.x; player.z = saved.z; }
@@ -719,6 +838,8 @@ export function startOpen(ROOT, ASSET) {
   let scanT = 0, scanCd = 0; const scanRing = new THREE.Mesh(new THREE.RingGeometry(.9, 1, 64), new THREE.MeshBasicMaterial({ color: 0x4ad8ff, transparent: true, opacity: .8, depthWrite: false, side: THREE.DoubleSide, fog: false })); scanRing.rotation.x = -Math.PI / 2; scanRing.visible = false; scene.add(scanRing); const scanRing2 = scanRing.clone(); scanRing2.material = scanRing.material.clone(); scanRing2.material.color.setHex(0x9fefff); scene.add(scanRing2);
   const marks = []; for (let i = 0; i < 40; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashT, transparent: true, depthTest: false, depthWrite: false, fog: false })); sp.renderOrder = 999; sp.visible = false; scene.add(sp); marks.push(sp); }
   const doScan = () => { if (scanCd > 0 || player.dead) return; scanT = 5; scanCd = 12; audio.play('ui');
+    if (mIdx === 1 && !openingState.signalScanned && Math.hypot(player.x - OPENING_LOCATIONS.signal.x, player.z - OPENING_LOCATIONS.signal.z) < 8) { openingState = advanceOpeningState(openingState, { type: 'scan-signal' }); fuse.visible = true; banner('تم حفظ رسم نورا في السجل؛ 042_MEMORY دون تغيير'); doSave(false); }
+    if (mIdx === 2 && openingState.routeReached) { for (let i = 0; i < devices.length; i++) if (!openingState.devicesScanned[i] && Math.hypot(player.x - devices[i].x, player.z - devices[i].z) < 5) { openingState = advanceOpeningState(openingState, { type: 'scan-device', index: i }); devices[i].screen.material.color.setHex(0x35e08a); banner('تم مسح الجهاز ' + (i + 1)); doSave(false); break; } }
     const cm = MISSIONS[mIdx]; if (cm && cm.drones) { let b = null, bd = 24; for (const e of enemies) if (e.kind === 'drone' && !e.dead && e.c.o.visible) { const d = Math.hypot(e.x - player.x, e.z - player.z); if (d < bd) { bd = d; b = e; } } if (b) { killEnemy(b); banner('عطّلت الطيارة بالمسح'); } } };
   on('click', scanBtn, doScan); on('keydown', window, e => { if (e.code === 'KeyF') doScan(); });
   const updScan = dt => {
@@ -738,11 +859,13 @@ export function startOpen(ROOT, ASSET) {
   let gotApplied = false; const applySaved = () => { if (gotApplied || !saved || !pickups.some(k => k.type === 'cell')) return; gotApplied = true; let i = 0; for (const k of pickups) if (k.type === 'cell') { if (Array.isArray(saved.got) && saved.got[i]) { k.on = false; k.g.visible = false; k.t = 1e9; } i++; } };
   let musT = 0; const updMusic = dt => { musT -= dt; if (musT > 0) return; musT = .6; let near = false; for (const e of enemies) if (!e.dead && e.alert > 0 && Math.hypot(e.x - player.x, e.z - player.z) < 35) { near = true; break; } audio.setMusic(near ? 'combat' : 'calm'); };
 
+  let prevStoryX = player.x, prevStoryZ = player.z;
+  const updateOpeningActors = dt => { if (dialogueOn) { tickDialogue(dt); return; } if (mIdx === 0) { nora.root.visible = true; const tx = openingState.gateOpened ? OPENING_LOCATIONS.plaza.x : gateCollider.x, tz = openingState.gateOpened ? OPENING_LOCATIONS.plaza.z : gateCollider.z - 4; const dx = tx - nora.root.position.x, dz = tz - nora.root.position.z, d = Math.hypot(dx, dz); if (d > 1.4) { nora.root.position.x += dx / d * Math.min(d, dt * 1.25); nora.root.position.z += dz / d * Math.min(d, dt * 1.25); } nora.root.rotation.y = Math.atan2(dx, dz); const mx = player.x - prevStoryX, mz = player.z - prevStoryZ, moved = Math.hypot(mx, mz); const aheadX = nora.root.position.x - player.x, aheadZ = nora.root.position.z - player.z; if (!openingState.gateOpened && moved > 0 && mz < 0 && Math.abs(mx) < Math.abs(mz) && Math.hypot(aheadX, aheadZ) < 11) { openingState = advanceOpeningState(openingState, { type: 'follow', meters: moved, following: true }); } } else if (mIdx === 2) { const d0 = Math.hypot(player.x - OPENING_LOCATIONS.transit.x, player.z - OPENING_LOCATIONS.transit.z); if (d0 < 8 && !openingState.transitReached) { openingState = advanceOpeningState(openingState, { type: 'reach-transit' }); banner('المسار إلى Helix Core اتفتح'); doSave(false); } const d1 = Math.hypot(player.x - OPENING_LOCATIONS.helix.x, player.z - OPENING_LOCATIONS.helix.z); if (openingState.transitReached && d1 < 9 && !openingState.routeReached) { openingState = advanceOpeningState(openingState, { type: 'reach-route' }); banner('وصلت Helix Core — امسح الجهازين'); doSave(false); } } fuse.position.y = .72 + Math.sin(time * 3) * .12; prevStoryX = player.x; prevStoryZ = player.z; };
   const gameStep = dt => {
     time += dt; fireTick(dt);
     let fx = player.dead ? 0 : inp.x, fy = player.dead ? 0 : inp.y;
     if (!player.dead) { if (keys.KeyD) fx += 1; if (keys.KeyA) fx -= 1; if (keys.KeyW) fy += 1; if (keys.KeyS) fy -= 1; }
-    if (keys.ArrowLeft || keys.KeyQ) yaw += 1.9 * dt; if (keys.ArrowRight || keys.KeyE) yaw -= 1.9 * dt; if (keys.ArrowUp) pitch -= 1.2 * dt; if (keys.ArrowDown) pitch += 1.2 * dt; clampCam();
+    if (keys.ArrowLeft || keys.KeyQ) yaw += 1.9 * dt; if (keys.ArrowRight) yaw -= 1.9 * dt; if (keys.ArrowUp) pitch -= 1.2 * dt; if (keys.ArrowDown) pitch += 1.2 * dt; clampCam();
     const hl = Math.hypot(fx, fy), mag = Math.min(1, hl); if (hl > 1) { fx /= hl; fy /= hl; }
     const s = Math.sin(yaw), c = Math.cos(yaw);
     const wx = -s * fy + c * fx, wz = -c * fy - s * fx; // camera forward = (-sin, -cos), right = (cos, -sin)
@@ -754,7 +877,7 @@ export function startOpen(ROOT, ASSET) {
     player.x = nx; player.z = nz;
     const spd = Math.hypot(player.vx, player.vz);
     if (spd > .4 && !(tgt && !player.dead)) { const tf = Math.atan2(player.vx, player.vz); let d = tf - player.face; d = Math.atan2(Math.sin(d), Math.cos(d)); player.face += d * (1 - Math.exp(-dt / .07)); }
-    combat(dt); applySaved(); updMission(); updScan(dt); updMusic(dt); saveT -= dt; if (saveT <= 0) { saveT = 20; if (!player.dead && hero) doSave(false); }
+    updateOpeningActors(dt); combat(dt); applySaved(); updMission(); updScan(dt); updMusic(dt); saveT -= dt; if (saveT <= 0) { saveT = 20; if (!player.dead && hero) doSave(false); }
     if (hero && rimL) { const hp = hero.o.position; let dx = hp.x - cam.position.x, dz = hp.z - cam.position.z; const l = Math.hypot(dx, dz) || 1; rimL.position.set(hp.x + dx / l * 8, hp.y + 6, hp.z + dz / l * 8); rimL.target.position.copy(hp); rimL.target.updateMatrixWorld(); }
     if (hero) { hero.o.position.set(player.x, groundY(player.x, player.z), player.z); hero.o.rotation.y = player.face; if (!player.dead) hero.play(spd > 5.3 ? 'Sprint' : spd > 3.7 ? 'Running' : spd > .4 ? 'Walking' : player.reload > 0 ? 'Reload' : heroShoot > 0 ? 'Shoot' : 'Idle'); }
     for (const m of mixers) m.update(dt);
@@ -796,7 +919,7 @@ export function startOpen(ROOT, ASSET) {
     const cap = document.createElement('div'); cap.style.cssText = 'position:absolute;left:0;right:0;bottom:18px;text-align:center;z-index:58;color:#fff;font-size:18px;font-weight:700;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .8s;direction:rtl;pointer-events:none'; cap.className = 'ck'; ui.appendChild(cap); cineEls.cap = cap;
     cineApply(0);
   };
-  const cineEnd = () => { if (!cine.on) return; cine.on = false; if (cine.hz != null) { player.x = cine.hx; player.z = cine.hz; player.face = cine.hf; player.vx = player.vz = 0; } setRuins(true); scene.fog.color.copy(fogNight); scene.fog.density = .0105; scene.background && scene.background.copy && scene.background.copy(fogNight); if (hemiL) hemiL.intensity = 1.35; rain.visible = qLvl < 1; cineLifeEnd(); cineSoundStop(); for (const k of ['fl', 'sk', 'cap', 'bk']) if (cineEls[k]) { cineEls[k].remove(); } ui.classList.remove('cine'); if (cineEls.sw) { scene.remove(cineEls.sw); cineEls.sw = null; } if (cine.fov0) { cam.fov = cine.fov0; cam.updateProjectionMatrix(); } cam.rotation.z = 0; shake = 0; yaw = 0; pitch = .3; camDist = dist; };
+  const cineEnd = () => { if (!cine.on) return; cine.on = false; if (cine.hz != null) { player.x = cine.hx; player.z = cine.hz; player.face = cine.hf; player.vx = player.vz = 0; } setRuins(true); scene.fog.color.copy(fogNight); scene.fog.density = .0105; scene.background && scene.background.copy && scene.background.copy(fogNight); if (hemiL) hemiL.intensity = 1.35; rain.visible = qLvl < 1; cineLifeEnd(); cineSoundStop(); for (const k of ['fl', 'sk', 'cap', 'bk']) if (cineEls[k]) { cineEls[k].remove(); } ui.classList.remove('cine'); if (cineEls.sw) { scene.remove(cineEls.sw); cineEls.sw = null; } if (cine.fov0) { cam.fov = cine.fov0; cam.updateProjectionMatrix(); } cam.rotation.z = 0; shake = 0; yaw = 0; pitch = .3; camDist = dist; if (mIdx === 0) briefOpeningMission(0); };
   const capSet = (t) => { cineEls.cap.style.direction = /^[\x20-\x7e"]/.test(t) ? 'ltr' : 'rtl'; cineEls.cap.textContent = t; cineEls.cap.style.opacity = t ? 1 : 0; };
 
   // ---------- alive city for the opening: pedestrians and traffic (instanced, cutscene only) ----------
@@ -984,11 +1107,11 @@ export function startOpen(ROOT, ASSET) {
       player.x = startX; player.z = startZ; player.vx = player.vz = 0; player.face = 0; player.kills = 0; player.cells = 0; player.hp = player.maxHp; player.dead = false; player.ammo = weapon.mag; player.reload = 0; tgt = null;
       puzzleOn = false; puzzleSolved = false; pz.style.display = 'none'; for (const enemy of enemies) { spawnAt(enemy); enemy.c.o.visible = false; if (enemy.ind) enemy.ind.visible = false; }
       for (const pickup of pickups) { pickup.on = true; pickup.g.visible = true; pickup.t = 0; }
-      deadEl.style.display = 'none'; setMission(0); campaignMenu.refresh({ hasSave: false }); cineStart();
+      deadEl.style.display = 'none'; openingState = createOpeningState(); setMission(0); campaignMenu.refresh({ hasSave: false }); cineStart();
     },
-    onContinue: () => {},
+    onContinue: () => { if (mIdx < 3) briefOpeningMission(mIdx); },
     onSettings: applyMenuSettings,
-    getProgress: () => ({ activeMission: 4 + mIdx, CIVILIANS_RESCUED: null, TITANS_FREED: null, '042_MEMORY': null, VOSS_EVIDENCE: null }),
+    getProgress: () => ({ activeMission: Math.min(72, mIdx + 1), CIVILIANS_RESCUED: null, TITANS_FREED: null, '042_MEMORY': null, VOSS_EVIDENCE: null }),
   });
   campaignMenu.refresh({ hasSave: !!saved, initialSettings });
   campaignMenu.show('home');

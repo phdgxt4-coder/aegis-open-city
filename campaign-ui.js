@@ -90,7 +90,7 @@ export function createCampaignUI(host, options = {}) {
     actions.append(button('الإعدادات', () => { page = 'settings'; render(); }, ''));
     actions.append(button('اعتمادات وتراخيص', () => { page = 'credits'; render(); }, 'quiet'));
     body.appendChild(actions);
-    const note = el('div', 'aegis-note', 'حالة البناء: بداية الحملة وNova City فقط قابلة للعب حاليًا. بقية المهمات والمدن موثقة في دفتر القصة لكنها ليست منفذة في اللعبة بعد.');
+    const note = el('div', 'aegis-note', 'حالة البناء: M01–M03 افتتاحية قابلة للعب بعناصر ثلاثية الأبعاد إجرائية وحوارات نصية؛ C01 حدث حواري مبسط وليس إخراجًا سينمائيًا كاملًا. M04–M09 ما زالت شريحة لعب أولية، وبقية الحملة والمدن موثقة فقط.');
     body.appendChild(note);
   };
   const renderBook = () => {
@@ -128,9 +128,9 @@ export function createCampaignUI(host, options = {}) {
           if(m.spec){const details=el('details');details.append(el('summary','', 'النص الكامل من المرجع'));details.append(el('p','',m.spec));card.appendChild(details)}
           const missionNo = Number(m.id.slice(1));
           const progress = getProgress() || {};
-          const activeNo = Number(progress.activeMission || 4);
-          const live = missionNo >= 4 && missionNo <= 9;
-          const status = live ? (missionNo === activeNo ? 'قابلة للعب الآن' : missionNo < activeNo ? 'ضمن تسلسل اللعب الحالي' : 'موجودة في شريحة الحملة الحالية') : 'مواصفة مرجعية — غير منفذة بعد';
+          const activeNo = Number(progress.activeMission || 1);
+          const live = missionNo >= 1 && missionNo <= 9;
+          const status = live ? (missionNo === activeNo ? 'قابلة للعب الآن' : missionNo < activeNo ? 'ضمن تسلسل اللعب الحالي' : missionNo <= 3 ? 'افتتاحية منفذة جزئيًا' : 'شريحة لعب أولية') : 'مواصفة مرجعية — غير منفذة بعد';
           card.append(el('span','status',status));
           list.appendChild(card);
         }
