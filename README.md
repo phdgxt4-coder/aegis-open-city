@@ -11,6 +11,14 @@ ES modules need http, not file://.
 
 Phone: left half of the screen is a floating stick, right half drags the camera, the "مسح" button scans. Desktop: WASD, Shift to run, Q/E camera, F scan.
 
+## Validation
+
+Run the lightweight pre-push check from the repository root:
+
+    node tools/validate.mjs
+
+It verifies the required static files and checks JavaScript syntax. The game has no build step or external runtime dependencies.
+
 ## Current content
 Missions: Lost Signal, collect parts (Pulse Pistol), Security Drone, circuit puzzle, AEGIS machines, Financial District (reach). Save: localStorage key aegis_open_v2.
 fallback_n3/open.js is the previous mission chain. Copy it over open.js to restore it.
