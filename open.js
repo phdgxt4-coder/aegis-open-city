@@ -7,10 +7,12 @@ import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
 import * as BGU from './vendor/addons/utils/BufferGeometryUtils.js';
 import * as SU from './vendor/addons/utils/SkeletonUtils.js';
 import { createAudio } from './audio.js';
+import { createCampaignUI } from './campaign-ui.js';
 
 export function startOpen(ROOT, ASSET) {
   const L = []; const on = (t, tg, f, o) => { tg.addEventListener(t, f, o); L.push([t, tg, f, o]); };
-  let disposed = false, raf = 0; const audio = createAudio(); for (const n of ['drone', 'wind', 'heli', 'alarm', 'boom', 'crowd', 'crack', 'rain', 'fire', 'collapse', 'rubble', 'dblast', 'dexp', 'arty']) audio.loadSample(n, ASSET('s_' + n + '.mp3')); audio.setAmbient('nova'); audio.setMusic('calm');
+  let disposed = false, raf = 0, menuPaused = true, menuHasOpened = false, cameraSensitivity = 1, fps30 = false; let campaignMenu = null;
+  const audio = createAudio(); for (const n of ['drone', 'wind', 'heli', 'alarm', 'boom', 'crowd', 'crack', 'rain', 'fire', 'collapse', 'rubble', 'dblast', 'dexp', 'arty']) audio.loadSample(n, ASSET('s_' + n + '.mp3')); audio.setAmbient('nova'); audio.setMusic('calm');
   const orientation = window.matchMedia('(orientation: portrait)'); ROOT.dataset.rot = orientation.matches ? '1' : '0';
   const rw = () => (ROOT.dataset.rot === '1' ? ROOT.clientHeight : ROOT.clientWidth) || 640, rh = () => (ROOT.dataset.rot === '1' ? ROOT.clientWidth : ROOT.clientHeight) || 360;
 
@@ -27,7 +29,7 @@ export function startOpen(ROOT, ASSET) {
   .oc canvas.gl{position:absolute;inset:0;width:100%;height:100%;display:block}
   .oc.cine > *:not(canvas):not(.ck){display:none!important}
   .oc.cine .mm{display:none!important}
-  .oc .mm{position:absolute;top:10px;right:10px;width:112px;height:112px;border-radius:50%;border:2px solid rgba(160,200,255,.55);box-shadow:0 0 12px rgba(0,0,0,.6);background:#0d1117}
+  .oc .mm{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));width:112px;height:112px;border-radius:50%;border:2px solid rgba(160,200,255,.55);box-shadow:0 0 12px rgba(0,0,0,.6);background:#0d1117}
   .oc .zone{position:absolute;top:12px;left:0;right:0;text-align:center;font-weight:700;font-size:15px;text-shadow:0 1px 6px #000;pointer-events:none}
   .oc .zone small{display:block;font-weight:400;font-size:11px;opacity:.75}
   .oc .hint{position:absolute;left:26%;right:24%;bottom:14px;border-radius:10px;text-align:center;font-size:13px;text-shadow:0 1px 6px #000;pointer-events:none;transition:opacity 1.2s;background:linear-gradient(transparent,rgba(0,0,0,.35));padding:10px}
@@ -454,7 +456,7 @@ export function startOpen(ROOT, ASSET) {
   on('pointermove', ui, e => {
     const lc = loc(e);
     if (e.pointerId === moveT) { let dx = lc.x - mv.cx, dy = lc.y - mv.cy; const R = 46, l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } stick.firstChild.style.transform = `translate(${dx}px,${dy}px)`; inp.x = dx / R; inp.y = -dy / R; }
-    else if (e.pointerId === lookT) { yaw -= (lc.x - mv.lx) * .0052; pitch = Math.max(.02, Math.min(1.1, pitch + (lc.y - mv.ly) * .0042)); mv.lx = lc.x; mv.ly = lc.y; }
+    else if (e.pointerId === lookT) { yaw -= (lc.x - mv.lx) * .0052 * cameraSensitivity; pitch = Math.max(.02, Math.min(1.1, pitch + (lc.y - mv.ly) * .0042 * cameraSensitivity)); mv.lx = lc.x; mv.ly = lc.y; }
   });
   const up = e => { if (e.pointerId === moveT) { moveT = null; inp.x = inp.y = 0; stick.style.display = 'none'; } if (e.pointerId === lookT) lookT = null; };
   on('pointerup', ui, up); on('pointercancel', ui, up);
@@ -656,6 +658,7 @@ export function startOpen(ROOT, ASSET) {
     if (done && !player.dead) { audio.play('pickup'); banner(m.ok || ('تمت المهمة: ' + m.t)); setMission(mIdx + 1); doSave(false); puzzleSolved = false; if (MISSIONS[mIdx]) setTimeout(() => banner('مهمة جديدة: ' + MISSIONS[mIdx].t), 1800); else setTimeout(() => banner('خلصت المهمات. باقي المراحل قريب'), 1800); }
   };
   const helpB = document.createElement('button'); helpB.textContent = '؟'; helpB.style.cssText = 'position:absolute;left:12px;bottom:14px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(190,220,255,.5);background:rgba(20,30,50,.5);color:#dfeaff;font-size:18px;font-weight:700'; on('click', helpB, () => { hint.style.opacity = hint.style.opacity === '1' ? 0 : 1; }); ui.appendChild(helpB);
+  const menuB = document.createElement('button'); menuB.textContent = 'القائمة'; menuB.style.cssText = 'position:absolute;left:12px;top:62px;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid rgba(190,220,255,.5);background:rgba(20,30,50,.7);color:#dfeaff;font-size:12px;font-weight:700'; on('click', menuB, () => campaignMenu && campaignMenu.openHome()); ui.appendChild(menuB);
   const bst = 'position:absolute;left:12px;padding:6px 12px;border-radius:10px;border:1px solid rgba(190,220,255,.5);background:rgba(20,30,50,.5);color:#dfeaff;font-size:12px;font-weight:700';
   const setB = document.createElement('button'), asB = document.createElement('button'); setB.style.cssText = bst + ';bottom:100px'; asB.style.cssText = bst + ';bottom:62px';
   const updSet = () => { setB.textContent = 'الصعوبة: ' + DIFF().n; asB.textContent = 'مساعدة: ' + (assist ? 'شغّالة' : 'مقفولة'); try { localStorage.setItem('aegis_open_diff', JSON.stringify({ d: dIdx, a: assist })); } catch (_) {} };
@@ -669,7 +672,7 @@ export function startOpen(ROOT, ASSET) {
     const l2 = document.createElement('div'); l2.style.cssText = 'font-size:16px;color:#7fa8d0;opacity:0;transition:opacity 1.2s'; l2.textContent = 'الدنيا ضلمة... وصوت مطر بعيد.';
     op.className = 'ck'; op.append(l1, l2); ui.appendChild(op);
     setTimeout(() => { l1.style.opacity = 1; }, 300); setTimeout(() => { l2.style.opacity = 1; }, 1900); setTimeout(() => { op.style.opacity = 0; }, 4200); setTimeout(() => { op.remove(); }, 6600);
-  }; const uiPre = [...ui.children]; if (!saved) playIntro();
+  };
   const okSave = saved && typeof saved === 'object' && saved.v === 1 && Number.isFinite(saved.mIdx);
   setMission(okSave ? Math.max(0, Math.min(Math.floor(saved.mIdx), MISSIONS.length)) : 0);
   if (okSave) { player.cells = Number.isFinite(saved.cells) ? Math.max(0, Math.min(99, saved.cells | 0)) : 0; player.kills = Number.isFinite(saved.kills) ? Math.max(0, Math.min(9999, saved.kills | 0)) : 0;
@@ -888,8 +891,7 @@ export function startOpen(ROOT, ASSET) {
     while (cine.boomN < cineBooms.length && cine.t - SHIFT >= cineBooms[cine.boomN]) { const hp = hero ? hero.o.position : player; const an = cine.boomN * 1.9 + .5, d = 14 + cine.boomN * 4; const p = new THREE.Vector3(hp.x + Math.cos(an) * d, 3 + cine.boomN, hp.z + Math.sin(an) * d); try { vfx.machineDestroyed(p, new THREE.Vector3(0, 1, 0)); vfx.machineDestroyed(p.clone().add(new THREE.Vector3(2, 1, 1)), new THREE.Vector3(0, 1, 0)); audio.play('enemyDie'); audio.play('hit'); } catch (_) {} cine.boomN++; }
     if (cine.t >= CINE_LEN) { cineEnd(); return; } cineApply(cine.t);
   };
-  const step = dt => cine.on ? cineStep(dt) : gameStep(dt);
-  if (!saved) setTimeout(cineStart, 0);
+  const step = dt => { if (menuPaused) return; if (cine.on) cineStep(dt); else gameStep(dt); };
   // pavement slabs are 0.25 high; the player stands on them
   const groundY = (x, z) => { for (let i = 0; i < NB; i++) if (Math.abs(x - bc(i)) < BLOCK / 2) for (let j = 0; j < NB; j++) if (Math.abs(z - bc(j)) < BLOCK / 2) return CURB; return 0; };
   const place = () => {
@@ -916,15 +918,56 @@ export function startOpen(ROOT, ASSET) {
   const qB = document.createElement('button'); qB.style.cssText = bst + ';bottom:138px';
   const updQ = () => { qB.textContent = 'الجودة: ' + QN[qMode]; setQ(QL[qMode]); qBad = 0; qEma = 16; try { localStorage.setItem('aegis_open_q', String(qMode)); } catch (_) {} };
   on('click', qB, () => { qMode = (qMode + 1) % 4; updQ(); }); ui.appendChild(qB); updQ();
+  let initialSettings = {}; try { initialSettings = JSON.parse(localStorage.getItem('aegis_open_settings') || '{}') || {}; } catch (_) { initialSettings = {}; }
+  const applyMenuSettings = value => {
+    const next = { ...initialSettings, ...value };
+    initialSettings = next;
+    for (const bus of ['master', 'music', 'sfx', 'ambient']) if (Number.isFinite(next[bus])) audio.setVolume(bus, next[bus]);
+    if (Number.isFinite(next.sensitivity)) cameraSensitivity = Math.max(.5, Math.min(2, next.sensitivity));
+    if (Number.isFinite(next.difficulty)) { dIdx = Math.max(0, Math.min(2, next.difficulty | 0)); updSet(); }
+    if (typeof next.assist === 'boolean' && assist !== next.assist) { assist = next.assist; updSet(); }
+    if (Number.isFinite(next.quality) && qMode !== next.quality) { qMode = Math.max(0, Math.min(3, next.quality | 0)); updQ(); }
+    fps30 = !!next.fps30;
+    try { localStorage.setItem('aegis_open_settings', JSON.stringify(next)); } catch (_) {}
+  };
+  applyMenuSettings({
+    master: audio.getVolume('master'), music: audio.getVolume('music'), sfx: audio.getVolume('sfx'), ambient: audio.getVolume('ambient'),
+    sensitivity: 1, difficulty: dIdx, quality: qMode, assist, fps30: false, ...initialSettings,
+  });
+  campaignMenu = createCampaignUI(ROOT, {
+    onOpen: () => {
+      menuPaused = true; audio.setPaused(true);
+      if (menuHasOpened && !cine.on && !player.dead) doSave(false);
+      menuHasOpened = true;
+      let hasSave = !!saved; try { hasSave = !!localStorage.getItem(SAVE); } catch (_) {}
+      campaignMenu.refresh({ hasSave });
+    },
+    onClose: () => { menuPaused = false; audio.setPaused(false); },
+    onNewGame: () => {
+      try { localStorage.removeItem(SAVE); } catch (_) {}
+      saved = null; gotApplied = false;
+      player.x = startX; player.z = startZ; player.vx = player.vz = 0; player.face = 0; player.kills = 0; player.cells = 0; player.hp = player.maxHp; player.dead = false; player.ammo = weapon.mag; player.reload = 0; tgt = null;
+      puzzleOn = false; puzzleSolved = false; pz.style.display = 'none'; for (const enemy of enemies) { spawnAt(enemy); enemy.c.o.visible = false; if (enemy.ind) enemy.ind.visible = false; }
+      for (const pickup of pickups) { pickup.on = true; pickup.g.visible = true; pickup.t = 0; }
+      deadEl.style.display = 'none'; setMission(0); campaignMenu.refresh({ hasSave: false }); cineStart();
+    },
+    onContinue: () => {},
+    onSettings: applyMenuSettings,
+    getProgress: () => ({ activeMission: 4 + mIdx, CIVILIANS_RESCUED: null, TITANS_FREED: null, '042_MEMORY': null, VOSS_EVIDENCE: null }),
+  });
+  campaignMenu.refresh({ hasSave: !!saved, initialSettings });
+  campaignMenu.show('home');
+  on('keydown', window, e => { if (e.code === 'Escape') { e.preventDefault(); if (campaignMenu.isOpen()) campaignMenu.hide(); else campaignMenu.openHome(); } });
   let last = performance.now(); let noRender = false;
   const frame = now => {
     if (disposed) return; raf = requestAnimationFrame(frame);
+    if (fps30 && now - last < 1000 / 30) return;
     const dt = Math.min(.05, (now - last) / 1000); last = now; if (hero && !heroQ) { heroQ = 1; setQ(qLvl); } qTick(dt); step(dt); { const zk = Math.floor(player.x / PITCH + NB / 2) + ',' + Math.floor(player.z / PITCH + NB / 2); if (zk !== zoneK) { if (zoneK !== null && !player.dead && performance.now() - lastZoneSave > 5000) { lastZoneSave = performance.now(); doSave(false); } zoneK = zk; } } vfx.update(dt); kick = Math.max(0, kick - dt * .22); shake = Math.max(0, shake - dt); hitMk = Math.max(0, hitMk - dt); hmEl.style.opacity = hitMk > 0 ? Math.min(1, hitMk / .08) : 0; for (const e of enemies) { if (e.bs == null) e.bs = e.c.o.scale.x; if (e.flinch > 0) { e.flinch -= dt; e.c.o.scale.setScalar(e.bs * (e.flinch > 0 ? 1 + e.flinch * 1.1 : 1)); } } updRain(dt, player.x, player.z); if (!cine.on) place(); drawMini(); if (!noRender) renderer.render(scene, cam);
   };
   raf = requestAnimationFrame(frame);
   console.log('open city: tris merged', Math.round(tris), 'buildings', bld.length, 'colliders', colliders.length);
   return {
-    dispose() { disposed = true; try { audio.dispose(); } catch (_) {} try { vfx.dispose(); } catch (_) {} cancelAnimationFrame(raf); for (const [t, tg, f, o] of L) tg.removeEventListener(t, f, o); renderer.dispose(); envMap.dispose(); asphaltRoughness.dispose(); css.remove(); },
+    dispose() { disposed = true; try { campaignMenu && campaignMenu.dispose(); } catch (_) {} try { audio.dispose(); } catch (_) {} try { vfx.dispose(); } catch (_) {} cancelAnimationFrame(raf); for (const [t, tg, f, o] of L) tg.removeEventListener(t, f, o); renderer.dispose(); envMap.dispose(); asphaltRoughness.dispose(); css.remove(); },
     dbg: { setCam: v => { dbgCam = v; }, crowd, collide, get colliders() { return colliders; }, get hero() { return hero; }, cine, cineApply, cineEnd, fires, openMap, setQMode: m => { qMode = m; updQ(); }, playIntro, vfx, scene, cam, setQ, get qLvl() { return qLvl; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), hurt: n => hurtPlayer(n), bloodAt, diff: () => [dIdx, assist], setDiff: (d, a) => { dIdx = d; assist = a; updSet(); }, setB, asB, get mIdx() { return mIdx; }, get flags() { return [armed, drones, hostile]; }, puzzle: () => ({ solved: puzzleSolved, on: puzzleOn }), doSave, solveP: () => { for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { if (SOL[r + ',' + c] != null) rot[r][c] = SOL[r + ',' + c]; } return checkP(); }, audio, setMission, MISSIONS, player0: player, doScan, tracerOn: () => tracers.some(t => t.life > 0), enemies, pickups, hurt: hurtPlayer, combat, inside: () => colliders.some(c => player.x > c.x0 + .3 && player.x < c.x1 - .3 && player.z > c.z0 + .3 && player.z < c.z1 - .3), player, keys, inp, step, place, drawMini, set(o) { if (o.yaw != null) yaw = o.yaw; if (o.pitch != null) pitch = o.pitch; if (o.x != null) player.x = o.x; if (o.z != null) player.z = o.z; if (o.dist != null) dist = camDist = o.dist; }, stats: () => ({ en: enemies.length, alive: enemies.filter(e => !e.dead).length, kills: player.kills, hp: player.hp,  tris, bld: bld.length, col: colliders.length, calls: renderer.info.render.calls, ready: !!hero }), setNoRender(v) { noRender = v; } },
   };
 }
