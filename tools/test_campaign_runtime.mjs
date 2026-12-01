@@ -14,10 +14,11 @@ assert.deepEqual(state.rewards, ['M10']);
 const before = JSON.stringify(state);
 state = advanceCampaignRuntime(state, { missionId: 'M12', type: 'interact', amount: 99 });
 assert.equal(JSON.stringify(state), before);
-state = advanceCampaignRuntime(state, { type: 'reach' });
+for (const pointId of ['radio-1', 'radio-2', 'radio-3']) state = advanceCampaignRuntime(state, { type: 'scan', target: 'radio', pointId });
 assert.equal(state.currentMission, 'M12');
 state = advanceCampaignRuntime(state, { type: 'collect', amount: 1 });
-state = advanceCampaignRuntime(state, { type: 'interact', amount: 3 });
+state = advanceCampaignRuntime(state, { type: 'interact', target: 'maintenance-valve', amount: 2 });
+state = advanceCampaignRuntime(state, { type: 'interact', target: 'service-door' });
 assert.equal(state.currentMission, 'M13');
 
 // Three-wave defence advances one wave at a time and cannot be completed early.
@@ -26,7 +27,7 @@ state = advanceCampaignRuntime(state, { type: 'interact' });
 assert.equal(state.currentMission, 'M14');
 for (let i = 0; i < 3; i++) state = advanceCampaignRuntime(state, { type: 'interact' });
 assert.equal(state.currentMission, 'M15');
-for (const amount of [1, 1, 1, 1, 1, 1, 1]) state = advanceCampaignRuntime(state, { type: 'reach', amount });
+for (const pointId of ['evac-checkpoint-1', 'evac-checkpoint-2', 'evac-checkpoint-3']) state = advanceCampaignRuntime(state, { type: 'reach', target: 'checkpoints', pointId });
 state = advanceCampaignRuntime(state, { type: 'collect', amount: 4 });
 assert.equal(state.currentMission, 'M15', 'civilian objective needs all eight');
 state = advanceCampaignRuntime(state, { type: 'collect', amount: 4 });

@@ -15,10 +15,11 @@ function step(type, count = 1, id = type, options = {}) {
 // These definitions intentionally describe interaction contracts, not rendering or combat.
 const SPECIAL = {
   M10: [step('scan', 3, 'breakpoint')],
-  M12: [step('collect', 1, 'power-key'), step('interact', 3, 'maintenance-valve')],
+  M11: [step('scan', 3, 'radio')],
+  M12: [step('collect', 1, 'power-key'), step('interact', 2, 'maintenance-valve'), step('interact', 1, 'service-door')],
   M13: [step('defend', 30, 'shelter-panel'), step('interact', 1, 'shelter-gate')],
   M14: [step('interact', 3, 'terminal')],
-  M15: [step('reach', 1, 'evacuation'), step('collect', 8, 'civilians', { target: 'CIVILIAN' })],
+  M15: [step('reach', 3, 'checkpoints'), step('collect', 8, 'civilians', { target: 'CIVILIAN' })],
   M22: [step('interact', 3, 'stabilizer'), step('choice', 1, 'titan-decision', { choices: ['FREE', 'NEUTRALIZE'] }), step('reach', 1, 'ocean-exit')],
   M27: [step('defend', 30, 'wave-1'), step('defend', 30, 'wave-2'), step('defend', 30, 'wave-3')],
   M34: [step('defend', 20, 'protect-042'), step('choice', 1, 'titan-decision', { choices: ['FREE', 'NEUTRALIZE'] })],
@@ -133,6 +134,7 @@ export function advanceCampaignRuntime(source, event = {}) {
       mission.progress[s.id] = next;
       if (next >= s.count) mission.flags[s.id] = true;
     }
+    if (event.pointId != null) mission.flags[`point:${keyOf(event.pointId)}`] = true;
     advanceVariable(state, id, event, mission);
     break;
   }
